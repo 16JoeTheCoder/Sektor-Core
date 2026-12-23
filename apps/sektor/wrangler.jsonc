@@ -1,0 +1,23 @@
+// The only Wrangler config in this repo. One Worker per site: API, MCP, admin, media and Astro SSR.
+// Replace the placeholder D1/KV IDs with your own Cloudflare resource IDs before deploying.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "my-sektor-site",
+  "main": "./src/worker.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "assets": { "directory": "./dist/client", "binding": "ASSETS" },
+  "observability": { "enabled": true },
+  "vars": { "SEKTOR_PBKDF2_ITERS": "25000" },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "my-sektor-site", "database_id": "REPLACE_WITH_D1_ID" }
+  ],
+  "kv_namespaces": [
+    { "binding": "KV", "id": "REPLACE_WITH_KV_ID" }
+  ],
+  "r2_buckets": [
+    { "binding": "MEDIA", "bucket_name": "my-sektor-media" }
+  ],
+  "triggers": { "crons": ["0 * * * *"] }
+}

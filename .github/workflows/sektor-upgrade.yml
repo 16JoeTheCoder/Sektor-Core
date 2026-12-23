@@ -1,0 +1,121 @@
+name: Sektor Core Upgrade
+
+on:
+  workflow_dispatch:
+    inputs:
+      target_version:
+        description: "Target Sektor version to upgrade to (e.g. 2.1.0 or v2.1.0)"
+        required: true
+        type: string
+      backup_id:
+        description: "Optional pre-upgrade R2 backup ID for audit logging"
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  upgrade:
+    runs-on: ubuntu-latest
+    env:
+      UPSTREAM_REPO: ${{ vars.SEKTOR_UPSTREAM_REPO || 'https://github.com/16JoeTheCoder/Sektor.git' }}
+      SITE_URL: ${{ vars.SEKTOR_SITE_URL || '' }}
+    steps:
+      - name: Checkout site repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Validate target version and fetch upstream release tag
+        id: resolve
+        shell: bash
+        run: |
+          RAW="${{ github.event.inputs.target_version }}"
+          CLEAN="${RAW#v}"
+          if [[ ! "$CLEAN" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "Invalid target_version: $RAW" >&2
+            exit 1
+          fi
+          TAG="v${CLEAN}"
+          echo "version=${CLEAN}" >> "$GITHUB_OUTPUT"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          git remote remove sektor-upstream 2>/dev/null || true
+          git remote add sektor-upstream "$UPSTREAM_REPO"
+          git fetch sektor-upstream "refs/tags/${TAG}:refs/tags/${TAG}" --depth=1
+
+      - name: Checkout ONLY corePaths from sektor.core-files.json (preserving siteOwnedPaths)
+        shell: bash
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const { execFileSync } = require("node:child_process");
+            const manifest = JSON.parse(fs.readFileSync("sektor.core-files.json", "utf8"));
+            const corePaths = (manifest.corePaths || []).map((p) => p.replace(/\/\*\*$/, ""));
+            if (corePaths.length === 0) throw new Error("sektor.core-files.json has empty corePaths");
+            const tag = process.env.TARGET_TAG;
+            for (const p of corePaths) {
+              console.log("Updating core path:", p);
+              execFileSync("git", ["checkout", tag, "--", p], { stdio: "inherit" });
+            }
+          '
+        env:
+          TARGET_TAG: ${{ steps.resolve.outputs.tag }}
+
+      - name: Verify siteOwnedPaths are untouched
+        shell: bash
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const { execFileSync } = require("node:child_process");
+            const manifest = JSON.parse(fs.readFileSync("sektor.core-files.json", "utf8"));
+            const changed = [...new Set([
+              ...execFileSync("git", ["diff", "--cached", "--name-only"], { encoding: "utf8" }).split(/\r?\n/),
+              ...execFileSync("git", ["diff", "--name-only"], { encoding: "utf8" }).split(/\r?\n/),
+            ].filter(Boolean))];
+            const sitePrefixes = (manifest.siteOwnedPaths || []).map((p) => p.replace(/\/\*\*$/, ""));
+            const violations = changed.filter((f) => sitePrefixes.some((sp) => f === sp || f.startsWith(sp + "/")));
+            if (violations.length > 0) {
+              console.error("Blocked: siteOwnedPaths modified:", violations);
+              process.exit(1);
+            }
+            console.log("Core-vs-site boundary verified. Changed files:", changed.length);
+          '
+
+      - name: Setup Node & Corepack pnpm
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install dependencies
+        run: corepack pnpm install --frozen-lockfile
+
+      - name: Typecheck and build
+        run: |
+          corepack pnpm -r typecheck
+          corepack pnpm -r build
+
+      - name: Deploy Worker with Wrangler
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: corepack pnpm --filter @sektor/app exec wrangler deploy
+
+      - name: Verify /api/health after deploy
+        if: env.SITE_URL != ''
+        shell: bash
+        run: |
+          HEALTH_URL="${SITE_URL%/}/api/health"
+          echo "Checking ${HEALTH_URL}..."
+          for i in 1 2 3 4 5; do
+            STATUS=$(curl -sS -o /tmp/health.json -w "%{http_code}" "$HEALTH_URL" || echo "000")
+            if [ "$STATUS" = "200" ] && node -e 'const d = JSON.parse(require("fs").readFileSync("/tmp/health.json","utf8")); process.exit(d.ok === true || (d.data && d.data.ok === true) ? 0 : 1)'; then
+              echo "Health check passed on attempt $i"
+              cat /tmp/health.json
+              exit 0
+            fi
+            sleep 3
+          done
+          echo "Health check failed! Roll back via Settings -> Versions using backup ${{ github.event.inputs.backup_id }}" >&2
+          exit 1

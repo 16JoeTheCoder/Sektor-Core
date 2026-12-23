@@ -1,0 +1,24 @@
+{
+  "$comment": "Core-vs-site upgrade boundary for Sektor. Auto-upgrades only touch corePaths and never overwrite siteOwnedPaths.",
+  "schemaVersion": 1,
+  "version": "2.1.0",
+  "corePaths": [
+    "packages/core/**",
+    "packages/cli/**",
+    "apps/sektor/src/server/**",
+    "apps/sektor/src/admin/**",
+    "apps/sektor/src/styles/admin.css",
+    "apps/sektor/src/db/schema.sql",
+    "registry/sectors.json"
+  ],
+  "siteOwnedPaths": [
+    "apps/sektor/sektor.schema.json",
+    "apps/sektor/sektor.seed.json",
+    "apps/sektor/wrangler.jsonc",
+    "apps/sektor/src/pages/**",
+    "apps/sektor/src/components/**",
+    "apps/sektor/src/layouts/**",
+    "apps/sektor/src/styles/site.css",
+    "apps/sektor/src/sectors/**"
+  ]
+}

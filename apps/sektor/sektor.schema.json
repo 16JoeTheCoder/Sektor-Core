@@ -1,0 +1,60 @@
+{
+  "version": 2,
+  "site": {
+    "name": "My Site",
+    "tagline": "Powered by Sektor",
+    "nav": [
+      { "label": "Home", "href": "/" }
+    ],
+    "navCta": { "label": "Admin", "href": "/admin" },
+    "footer": {
+      "note": "Powered by Sektor.",
+      "links": []
+    }
+  },
+  "facts": [
+    { "key": "site_name", "label": "Site name", "type": "text", "value": "My Site" },
+    { "key": "site_tagline", "label": "Site tagline", "type": "text", "value": "Powered by Sektor" },
+    { "key": "contact_email", "label": "Contact email", "type": "text", "value": "hello@example.com" }
+  ],
+  "sections": [
+    {
+      "type": "hero",
+      "label": "Hero",
+      "description": "Opening statement with a headline, supporting text and call to action.",
+      "icon": "PanelTop",
+      "fields": [
+        { "key": "eyebrow", "label": "Eyebrow", "type": "text", "max": 80 },
+        { "key": "headline", "label": "Headline", "type": "text", "required": true, "min": 4, "max": 90 },
+        { "key": "subhead", "label": "Subhead", "type": "textarea", "max": 280 },
+        { "key": "cta_label", "label": "Button label", "type": "text", "max": 40 },
+        { "key": "cta_href", "label": "Button link", "type": "url" },
+        { "key": "hero_image", "label": "Hero image", "type": "media" }
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "slug": "home",
+      "title": "Home",
+      "seo": {
+        "title": "{{facts.site_name}} — {{facts.site_tagline}}",
+        "description": "{{facts.site_name}} is {{facts.site_tagline}}."
+      },
+      "sections": [
+        {
+          "id": "hero",
+          "type": "hero",
+          "props": {
+            "eyebrow": "Welcome",
+            "headline": "Welcome to {{facts.site_name}}",
+            "subhead": "A clean starter powered by Sektor on Cloudflare Workers.",
+            "cta_label": "Open admin",
+            "cta_href": "/admin",
+            "hero_image": { "url": "", "alt": "" }
+          }
+        }
+      ]
+    }
+  ]
+}

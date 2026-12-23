@@ -1,0 +1,44 @@
+---
+import { resolveText } from "@sektor/core";
+import { env } from "cloudflare:workers";
+import SiteLayout from "../../layouts/SiteLayout.astro";
+import { createPublicLoader } from "../../server/public";
+
+const loader = createPublicLoader(env, Astro.request);
+const [site, posts] = await Promise.all([loader.site(), loader.posts()]);
+const brandName = resolveText(String(site.facts.site_name ?? site.manifest.site.name), site.facts);
+const brandTagline = resolveText(String(site.facts.site_tagline ?? site.manifest.site.tagline), site.facts);
+const heading = resolveText(site.manifest.site.nav.find((item) => item.href === "/blog")?.label ?? "Blog", site.facts);
+const formatDate = (value: string | null) => {
+  if (!value) return "";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "" : date.toISOString().slice(0, 10);
+};
+---
+<SiteLayout site={site} seo={{ title: `${heading} | ${brandName}`, description: brandTagline }}>
+  <div class="wrap blog">
+    <header class="blog-header">
+      <p class="section-eyebrow">{brandName}</p>
+      <h1 class="display">{heading}</h1>
+      {brandTagline && <p class="lede">{brandTagline}</p>}
+    </header>
+    {posts.length === 0 ? (
+      <p class="lede">No posts published yet.</p>
+    ) : (
+      <ul class="post-list">
+        {posts.map((post) => (
+          <li class="post-card">
+            <h2><a href={`/blog/${post.slug}`}>{resolveText(post.title, site.facts)}</a></h2>
+            <p>{resolveText(post.excerpt, site.facts)}</p>
+            <p class="meta">
+              {post.author && <span>{post.author} · </span>}
+              <time datetime={post.publishedAt ?? undefined}>{formatDate(post.publishedAt)}</time>
+              {" · "}
+              <span>{post.readingMinutes} min read</span>
+            </p>
+          </li>
+        ))}
+      </ul>
+    )}
+  </div>
+</SiteLayout>

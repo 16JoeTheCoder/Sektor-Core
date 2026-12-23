@@ -1,0 +1,83 @@
+---
+import { resolveSections, type FactValue, type SectionInstance } from "@sektor/core";
+import { safeUrl } from "./markdown";
+
+interface Props {
+  sections: SectionInstance[];
+  facts: Record<string, FactValue>;
+  edit?: boolean;
+}
+
+const { sections, facts, edit = false } = Astro.props;
+const resolved = resolveSections(sections, facts);
+const text = (value: unknown) =>
+  typeof value === "string" || typeof value === "number" || typeof value === "boolean" ? String(value) : "";
+const mediaUrl = (value: unknown) => {
+  if (!value || typeof value !== "object") return null;
+  const record = value as Record<string, unknown>;
+  const url = safeUrl(record.url);
+  return url ? { url, alt: text(record.alt) } : null;
+};
+const rootAttrs = (section: SectionInstance) =>
+  edit
+    ? { id: section.id, "data-section-id": section.id, "data-section-type": section.type }
+    : { id: section.id };
+const textHook = (pointer: string) => (edit ? { "data-f": pointer } : {});
+---
+{resolved.map((section, index) => {
+  const props = section.props;
+
+  if (section.type === "hero") {
+    const eyebrow = text(props.eyebrow);
+    const headline = text(props.headline);
+    const subhead = text(props.subhead);
+    const ctaLabel = text(props.cta_label);
+    const ctaHref = safeUrl(props.cta_href);
+    const image = mediaUrl(props.hero_image);
+    const Heading = index === 0 ? "h1" : "h2";
+    return (
+      <section {...rootAttrs(section)} class="section hero">
+        <div class="wrap hero-inner">
+          {eyebrow && <p class="eyebrow" {...textHook("/eyebrow")}>{eyebrow}</p>}
+          <Heading class="display" {...textHook("/headline")}>{headline}</Heading>
+          {subhead && <p class="lede" {...textHook("/subhead")}>{subhead}</p>}
+          {ctaLabel && ctaHref && (
+            <p class="actions">
+              <a class="btn" href={ctaHref} {...textHook("/cta_href")}>
+                <span {...textHook("/cta_label")}>{ctaLabel}</span>
+              </a>
+            </p>
+          )}
+          {image && (
+            <img
+              class="hero-media"
+              src={image.url}
+              alt={image.alt}
+              loading={index === 0 ? "eager" : "lazy"}
+              decoding="async"
+            />
+          )}
+        </div>
+      </section>
+    );
+  }
+
+  const heading = text(props.headline) || text(props.title) || section.type;
+  const body = text(props.subhead) || text(props.body) || text(props.intro);
+  const entries = Object.entries(props).filter(
+    ([key, value]) => !["headline", "title", "subhead", "body", "intro"].includes(key) && ["string", "number", "boolean"].includes(typeof value),
+  );
+  return (
+    <section {...rootAttrs(section)} class="section">
+      <div class="wrap">
+        <h2 class="title" {...textHook("/headline")}>{heading}</h2>
+        {body && <p class="lede" {...textHook("/subhead")}>{body}</p>}
+        {entries.length > 0 && (
+          <p class="lede">
+            {entries.map(([key, value]) => <span>{key}: {text(value)} </span>)}
+          </p>
+        )}
+      </div>
+    </section>
+  );
+})}

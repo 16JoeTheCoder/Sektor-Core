@@ -1,0 +1,15 @@
+node_modules/
+dist/
+.astro/
+.wrangler/
+*.db
+*.db-*
+.env
+.env.*
+!.env.example
+.DS_Store
+coverage/
+.dev.vars
+.dev.vars.*
+.cloudflare/
+*.tgz

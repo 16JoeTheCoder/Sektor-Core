@@ -1,0 +1,24 @@
+---
+import { PREVIEW_PARAM } from "@sektor/core";
+import { env } from "cloudflare:workers";
+import SectionList from "../components/SectionList.astro";
+import SiteLayout from "../layouts/SiteLayout.astro";
+import { createPublicLoader } from "../server/public";
+
+const loader = createPublicLoader(env, Astro.request);
+const preview = Astro.url.searchParams.get(PREVIEW_PARAM) === "1" && (await loader.canPreview());
+const [site, page] = await Promise.all([loader.site(), loader.page("home", { draft: preview })]);
+if (!page) Astro.response.status = 404;
+---
+{page ? (
+  <SiteLayout site={site} seo={page.seo} previewSlug={preview ? "home" : null} draft={page.draft || preview}>
+    <SectionList sections={page.sections} facts={site.facts} edit={preview} />
+  </SiteLayout>
+) : (
+  <SiteLayout site={site} seo={{ title: "Page not found", description: "", noindex: true }}>
+    <section class="section wrap">
+      <h1 class="display">Page not found</h1>
+      <p class="lede">Nothing is published at this address.</p>
+    </section>
+  </SiteLayout>
+)}

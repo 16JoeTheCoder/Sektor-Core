@@ -1,0 +1,9 @@
+packages:
+  - "packages/core"
+  - "packages/cli"
+  - "apps/sektor"
+
+onlyBuiltDependencies:
+  - esbuild
+  - workerd
+  - sharp

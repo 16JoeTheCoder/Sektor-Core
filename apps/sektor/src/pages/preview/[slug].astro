@@ -1,0 +1,21 @@
+---
+/** Renders draft sections sent by the admin preview with the same components visitors get. */
+import { factValueSchema, resolveSections, sectionInstanceSchema } from "@sektor/core";
+import { env } from "cloudflare:workers";
+import { z } from "zod";
+import SectionList from "../../components/SectionList.astro";
+import { createPublicLoader } from "../../server/public";
+
+export const partial = true;
+const bodySchema = z.object({ sections: z.array(sectionInstanceSchema).max(64), facts: z.record(z.string(), factValueSchema) });
+
+if (Astro.request.method !== "POST") return new Response(null, { status: 405, headers: { Allow: "POST" } });
+if (Astro.request.headers.get("Origin") !== Astro.url.origin) return new Response(null, { status: 403 });
+if (!(await createPublicLoader(env, Astro.request).canPreview())) return new Response(null, { status: 401 });
+const parsed = bodySchema.safeParse(await Astro.request.json().catch(() => null));
+if (!parsed.success) return new Response(null, { status: 400 });
+const { facts } = parsed.data;
+const sections = resolveSections(parsed.data.sections, facts);
+Astro.response.headers.set("Cache-Control", "no-store");
+---
+<SectionList sections={sections} facts={facts} edit={true} />

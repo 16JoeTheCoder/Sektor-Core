@@ -1,0 +1,937 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-20T00:00:00Z",
+  "sectors": [
+    {
+      "slug": "product-catalogue",
+      "name": "Product Catalogue",
+      "tagline": "Structured SKUs, pricing, specs, and stock status with instant public JSON API.",
+      "description": "Manage industrial parts, retail products, or service packages in a typed D1 table. Every item gets a validated admin form, searchable table/card switcher, stock status badges, Markdown technical specs, and a zero-redeploy public endpoint at /api/public/sectors/product-catalogue.",
+      "version": "1.0.0",
+      "sektorCompat": ">=2.1.0 <3.0.0",
+      "sha256": "9e571b19ff0c991cccc7fee98dc6ff0f7ed98824a46bfed82e27f628f3b84109",
+      "tier": "runtime",
+      "category": "commerce",
+      "icon": "Package",
+      "author": "Sektor Core",
+      "license": "MIT OR Apache-2.0",
+      "verified": true,
+      "featured": true,
+      "viewMode": "table",
+      "publicApi": true,
+      "fields": [
+        {
+          "key": "sku",
+          "label": "SKU",
+          "type": "text",
+          "required": true,
+          "max": 48,
+          "placeholder": "KAI-205-55R16"
+        },
+        {
+          "key": "name",
+          "label": "Product Name",
+          "type": "text",
+          "required": true,
+          "max": 120
+        },
+        {
+          "key": "brand",
+          "label": "Brand",
+          "type": "text",
+          "required": true,
+          "max": 64
+        },
+        {
+          "key": "category",
+          "label": "Category",
+          "type": "select",
+          "required": true,
+          "default": "standard",
+          "options": [
+            {
+              "value": "standard",
+              "label": "Standard"
+            },
+            {
+              "value": "commercial",
+              "label": "Commercial"
+            },
+            {
+              "value": "heavy-duty",
+              "label": "Heavy Duty"
+            },
+            {
+              "value": "accessories",
+              "label": "Accessories"
+            }
+          ]
+        },
+        {
+          "key": "size_spec",
+          "label": "Size / Spec",
+          "type": "text",
+          "max": 80,
+          "placeholder": "205/55 R16 91V"
+        },
+        {
+          "key": "price",
+          "label": "Price",
+          "type": "number",
+          "required": true,
+          "min": 0
+        },
+        {
+          "key": "stock_status",
+          "label": "Stock Status",
+          "type": "select",
+          "required": true,
+          "default": "in_stock",
+          "options": [
+            {
+              "value": "in_stock",
+              "label": "In Stock"
+            },
+            {
+              "value": "low_stock",
+              "label": "Low Stock"
+            },
+            {
+              "value": "preorder",
+              "label": "Pre-order"
+            },
+            {
+              "value": "out_of_stock",
+              "label": "Out of Stock"
+            }
+          ]
+        },
+        {
+          "key": "image",
+          "label": "Product Image",
+          "type": "media"
+        },
+        {
+          "key": "featured",
+          "label": "Featured Item",
+          "type": "boolean",
+          "default": false
+        },
+        {
+          "key": "specs_md",
+          "label": "Technical Specs (Markdown)",
+          "type": "markdown",
+          "max": 8000
+        }
+      ],
+      "defaultConfig": {
+        "currency": "IDR",
+        "showOutOfStock": true,
+        "pageSize": 24
+      },
+      "features": [
+        "Instant runtime install in under 100 ms with zero Worker redeploy",
+        "Typed SKU, brand, category, pricing, stock status, R2 image, and Markdown specs",
+        "Read-only public JSON feed at /api/public/sectors/product-catalogue",
+        "Editable via MCP cms_patch (mode: 'record') with 0 extra MCP tools"
+      ],
+      "changelog": [
+        {
+          "version": "1.0.0",
+          "date": "2026-12-20",
+          "notes": [
+            "Initial production release for Sektor v2.1.0.",
+            "Added full SKU schema, stock status badges, and public loader integration."
+          ]
+        }
+      ],
+      "previewScreens": [
+        {
+          "id": "admin-table",
+          "label": "Admin Table",
+          "caption": "Filterable SKU table with stock badges, inline status, and quick edit drawer.",
+          "sampleRecords": [
+            {
+              "sku": "KAI-205-55R16",
+              "name": "Touring Pro 205/55 R16",
+              "brand": "Kairos",
+              "category": "standard",
+              "size_spec": "205/55 R16",
+              "price": 1250000,
+              "stock_status": "in_stock",
+              "featured": true
+            },
+            {
+              "sku": "KAI-265-65R17",
+              "name": "All-Terrain HD 265/65 R17",
+              "brand": "Kairos",
+              "category": "heavy-duty",
+              "size_spec": "265/65 R17",
+              "price": 2180000,
+              "stock_status": "low_stock",
+              "featured": true
+            }
+          ]
+        },
+        {
+          "id": "record-form",
+          "label": "Record Form",
+          "caption": "Auto-generated typed drawer from FieldDef[] with live validation and R2 media picker."
+        },
+        {
+          "id": "public-output",
+          "label": "Public Output",
+          "caption": "Consumed directly inside Astro SSR via loadPublicSector(env, 'product-catalogue').",
+          "publicEndpoint": "/api/public/sectors/product-catalogue"
+        },
+        {
+          "id": "mcp-json",
+          "label": "MCP JSON",
+          "caption": "Agents create or update SKUs through cms_patch without increasing the 5-tool budget.",
+          "mcpExample": {
+            "tool": "cms_patch",
+            "arguments": {
+              "mode": "record",
+              "slug": "product-catalogue",
+              "_rev": 0,
+              "ops": [
+                {
+                  "op": "add",
+                  "path": "",
+                  "value": {
+                    "sku": "KAI-185-65R15",
+                    "name": "City Eco 185/65 R15",
+                    "brand": "Kairos",
+                    "category": "standard",
+                    "price": 890000,
+                    "stock_status": "in_stock"
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "d1Footprint": "Shared sektor_module_records (~1.2 KB/SKU)",
+      "permissions": [
+        "records:read",
+        "records:write",
+        "public:read"
+      ],
+      "tags": [
+        "catalogue",
+        "sku",
+        "commerce",
+        "inventory",
+        "b2b"
+      ]
+    },
+    {
+      "slug": "lead-forms",
+      "name": "Lead Forms",
+      "tagline": "Hardened quote & contact inbox with honeypot spam guard, rate limiting, and HTTPS webhooks.",
+      "description": "A Tier 2 Code Sector that adds a live public POST /api/sectors/lead-forms/submit endpoint with honeypot validation, sliding-window rate limiting, SSRF-protected HTTPS webhook forwarding, and a dedicated Admin Submission Inbox with status triage (New, Replied, Archived).",
+      "version": "1.0.0",
+      "sektorCompat": ">=2.1.0 <3.0.0",
+      "sha256": "cada0e6405b55b9e808298c6afc0a936e4374cfc347b70803e011200d28cbeb5",
+      "tier": "code",
+      "category": "lead-gen",
+      "icon": "Inbox",
+      "author": "Sektor Core",
+      "license": "MIT OR Apache-2.0",
+      "verified": true,
+      "featured": true,
+      "viewMode": "inbox",
+      "publicApi": false,
+      "fields": [
+        {
+          "key": "name",
+          "label": "Sender Name",
+          "type": "text",
+          "required": true,
+          "max": 120
+        },
+        {
+          "key": "email",
+          "label": "Email",
+          "type": "text",
+          "required": true,
+          "max": 254
+        },
+        {
+          "key": "company",
+          "label": "Company",
+          "type": "text",
+          "max": 120
+        },
+        {
+          "key": "phone",
+          "label": "Phone / WhatsApp",
+          "type": "text",
+          "max": 48
+        },
+        {
+          "key": "subject",
+          "label": "Subject",
+          "type": "text",
+          "max": 160
+        },
+        {
+          "key": "message",
+          "label": "Message",
+          "type": "textarea",
+          "required": true,
+          "max": 4000
+        },
+        {
+          "key": "sourcePath",
+          "label": "Source Page",
+          "type": "text",
+          "max": 256
+        },
+        {
+          "key": "leadStatus",
+          "label": "Inbox Status",
+          "type": "select",
+          "required": true,
+          "default": "new",
+          "options": [
+            {
+              "value": "new",
+              "label": "New"
+            },
+            {
+              "value": "replied",
+              "label": "Replied"
+            },
+            {
+              "value": "archived",
+              "label": "Archived"
+            }
+          ]
+        }
+      ],
+      "defaultConfig": {
+        "webhookUrl": "",
+        "rateLimitPerMin": 10,
+        "honeypotField": "website"
+      },
+      "features": [
+        "Active Tier 2 Code Sector: endpoint returns 404 until installed and enabled",
+        "Built-in honeypot rejection (400) and sliding-window rate limiter (429)",
+        "SSRF-hardened HTTPS-only webhook forwarding with 5s timeout",
+        "Dedicated Admin Inbox with New / Replied / Archived triage and live test-submit"
+      ],
+      "changelog": [
+        {
+          "version": "1.0.0",
+          "date": "2026-12-20",
+          "notes": [
+            "Initial Tier 2 Code Sector release with SSRF blocklist and submission inbox."
+          ]
+        }
+      ],
+      "previewScreens": [
+        {
+          "id": "admin-table",
+          "label": "Admin Table",
+          "caption": "Submission Inbox with New, Replied, and Archived status filters and one-click triage.",
+          "sampleRecords": [
+            {
+              "name": "Budi Santoso",
+              "email": "budi@fleetlogistics.id",
+              "company": "PT Fleet Logistics",
+              "subject": "Bulk quote 40 tires",
+              "leadStatus": "new"
+            },
+            {
+              "name": "Sari Wijaya",
+              "email": "sari@autoworks.co.id",
+              "company": "Autoworks Jakarta",
+              "subject": "Dealer inquiry",
+              "leadStatus": "replied"
+            }
+          ]
+        },
+        {
+          "id": "record-form",
+          "label": "Record Form",
+          "caption": "Configure webhook URL (HTTPS-only guard), rate limits, and run live test submissions."
+        },
+        {
+          "id": "public-output",
+          "label": "Public Output",
+          "caption": "Drop-in fetch snippet targeting POST /api/sectors/lead-forms/submit with honeypot field.",
+          "publicEndpoint": "/api/sectors/lead-forms/submit"
+        },
+        {
+          "id": "mcp-json",
+          "label": "MCP JSON",
+          "caption": "Agents read lead summaries via cms_read (target: 'records', slug: 'lead-forms').",
+          "mcpExample": {
+            "tool": "cms_read",
+            "arguments": {
+              "target": "records",
+              "slug": "lead-forms",
+              "limit": 10
+            }
+          }
+        }
+      ],
+      "d1Footprint": "Shared sektor_module_records (~0.9 KB/lead)",
+      "permissions": [
+        "records:read",
+        "records:write",
+        "public:submit",
+        "outbound:https-webhook"
+      ],
+      "tags": [
+        "forms",
+        "leads",
+        "quotes",
+        "webhook",
+        "inbox"
+      ]
+    },
+    {
+      "slug": "dealer-locator",
+      "name": "Dealer Locator",
+      "tagline": "Multi-branch store, warehouse, and authorized dealer directory with coordinates and WhatsApp links.",
+      "description": "Publish verified branches, showrooms, or service workshops with city grouping, street addresses, direct phone and WhatsApp contact numbers, latitude/longitude coordinates, and operating hours.",
+      "version": "1.0.0",
+      "sektorCompat": ">=2.1.0 <3.0.0",
+      "sha256": "5d4334667932896188830ceee30290d9a32f1a45890a8c5fc2ee856e317d615a",
+      "tier": "runtime",
+      "category": "location",
+      "icon": "MapPin",
+      "author": "Sektor Core",
+      "license": "MIT OR Apache-2.0",
+      "verified": true,
+      "featured": false,
+      "viewMode": "cards",
+      "publicApi": true,
+      "fields": [
+        {
+          "key": "city",
+          "label": "City",
+          "type": "text",
+          "required": true,
+          "max": 80
+        },
+        {
+          "key": "address",
+          "label": "Street Address",
+          "type": "textarea",
+          "required": true,
+          "max": 320
+        },
+        {
+          "key": "phone",
+          "label": "Phone",
+          "type": "text",
+          "max": 48
+        },
+        {
+          "key": "whatsapp",
+          "label": "WhatsApp",
+          "type": "text",
+          "max": 48,
+          "placeholder": "+62812..."
+        },
+        {
+          "key": "lat",
+          "label": "Latitude",
+          "type": "number",
+          "min": -90,
+          "max": 90
+        },
+        {
+          "key": "lng",
+          "label": "Longitude",
+          "type": "number",
+          "min": -180,
+          "max": 180
+        },
+        {
+          "key": "hours",
+          "label": "Operating Hours",
+          "type": "text",
+          "max": 160,
+          "placeholder": "Mon-Sat 08:30-17:30"
+        }
+      ],
+      "defaultConfig": {
+        "defaultCity": "Jakarta",
+        "mapProvider": "osm"
+      },
+      "features": [
+        "Structured branch directory with city, address, phone, WhatsApp, and lat/lng",
+        "Public JSON endpoint ready for interactive maps or city filter cards",
+        "Zero external API keys required for core storage"
+      ],
+      "changelog": [
+        {
+          "version": "1.0.0",
+          "date": "2026-12-20",
+          "notes": [
+            "Initial runtime release for multi-location sites."
+          ]
+        }
+      ],
+      "previewScreens": [
+        {
+          "id": "admin-table",
+          "label": "Admin Table",
+          "caption": "Card and table directory of every branch and dealer location.",
+          "sampleRecords": [
+            {
+              "city": "Jakarta Barat",
+              "address": "Jl. Daan Mogot KM 11 No. 42",
+              "phone": "+62 21 555 0190",
+              "whatsapp": "+628119001234",
+              "lat": -6.156,
+              "lng": 106.742,
+              "hours": "Mon-Sat 08:30-17:30"
+            }
+          ]
+        },
+        {
+          "id": "record-form",
+          "label": "Record Form",
+          "caption": "Add locations with validated lat/lng bounds and operating hours."
+        },
+        {
+          "id": "public-output",
+          "label": "Public Output",
+          "caption": "Instant read-only feed for Astro branch finder pages.",
+          "publicEndpoint": "/api/public/sectors/dealer-locator"
+        },
+        {
+          "id": "mcp-json",
+          "label": "MCP JSON",
+          "caption": "Batch-update branch hours via cms_patch.",
+          "mcpExample": {
+            "tool": "cms_read",
+            "arguments": {
+              "target": "records",
+              "slug": "dealer-locator"
+            }
+          }
+        }
+      ],
+      "d1Footprint": "Shared sektor_module_records (~0.6 KB/location)",
+      "permissions": [
+        "records:read",
+        "records:write",
+        "public:read"
+      ],
+      "tags": [
+        "dealers",
+        "locations",
+        "branches",
+        "maps"
+      ]
+    },
+    {
+      "slug": "testimonials",
+      "name": "Testimonials",
+      "tagline": "Verified customer quotes with author, company, role, star rating, and R2 avatar.",
+      "description": "Collect and publish structured social proof without editing page layouts by hand. Bind published testimonials directly into any Astro page via loadPublicSector(env, 'testimonials').",
+      "version": "1.0.0",
+      "sektorCompat": ">=2.1.0 <3.0.0",
+      "sha256": "8f20eb514e77aa8a623c8801db417f462fae211de60fafd960c1fb95044e9b3f",
+      "tier": "runtime",
+      "category": "content",
+      "icon": "Quote",
+      "author": "Sektor Core",
+      "license": "MIT OR Apache-2.0",
+      "verified": true,
+      "featured": false,
+      "viewMode": "cards",
+      "publicApi": true,
+      "fields": [
+        {
+          "key": "quote",
+          "label": "Quote",
+          "type": "textarea",
+          "required": true,
+          "max": 600
+        },
+        {
+          "key": "author",
+          "label": "Author Name",
+          "type": "text",
+          "required": true,
+          "max": 80
+        },
+        {
+          "key": "company",
+          "label": "Company",
+          "type": "text",
+          "max": 80
+        },
+        {
+          "key": "role",
+          "label": "Role / Title",
+          "type": "text",
+          "max": 80
+        },
+        {
+          "key": "rating",
+          "label": "Rating (1-5)",
+          "type": "number",
+          "required": true,
+          "default": 5,
+          "min": 1,
+          "max": 5
+        },
+        {
+          "key": "avatar",
+          "label": "Avatar",
+          "type": "media"
+        }
+      ],
+      "defaultConfig": {
+        "minRatingToPublish": 4
+      },
+      "features": [
+        "Structured quote, author, company, role, 1-5 rating, and R2 avatar",
+        "Draft/published moderation workflow",
+        "Public JSON endpoint for landing page carousels and review grids"
+      ],
+      "changelog": [
+        {
+          "version": "1.0.0",
+          "date": "2026-12-20",
+          "notes": [
+            "Initial runtime release."
+          ]
+        }
+      ],
+      "previewScreens": [
+        {
+          "id": "admin-table",
+          "label": "Admin Table",
+          "caption": "Review and publish customer quotes from a clean card grid.",
+          "sampleRecords": [
+            {
+              "quote": "Replacing three services with one Worker cut our release checks from an hour to two minutes.",
+              "author": "Hendrik Tan",
+              "company": "Nusantara Parts",
+              "role": "Operations Lead",
+              "rating": 5
+            }
+          ]
+        },
+        {
+          "id": "record-form",
+          "label": "Record Form",
+          "caption": "Validated rating bounds (1-5) and R2 avatar attachment."
+        },
+        {
+          "id": "public-output",
+          "label": "Public Output",
+          "caption": "Read-only published testimonials JSON.",
+          "publicEndpoint": "/api/public/sectors/testimonials"
+        },
+        {
+          "id": "mcp-json",
+          "label": "MCP JSON",
+          "caption": "Agents read or draft quotes via cms_patch.",
+          "mcpExample": {
+            "tool": "cms_read",
+            "arguments": {
+              "target": "records",
+              "slug": "testimonials"
+            }
+          }
+        }
+      ],
+      "d1Footprint": "Shared sektor_module_records (~0.5 KB/quote)",
+      "permissions": [
+        "records:read",
+        "records:write",
+        "public:read"
+      ],
+      "tags": [
+        "reviews",
+        "quotes",
+        "social-proof",
+        "content"
+      ]
+    },
+    {
+      "slug": "faq-builder",
+      "name": "FAQ Builder",
+      "tagline": "Categorized Markdown Q&A sets with explicit sort ordering and FAQPage JSON-LD readiness.",
+      "description": "Maintain searchable product, shipping, warranty, and technical FAQs in one central table. Supports Markdown answers, topic categories, and deterministic sort_order rendering.",
+      "version": "1.0.0",
+      "sektorCompat": ">=2.1.0 <3.0.0",
+      "sha256": "48a16362f9847e0e0fffead7cb6a198e2b66a51dd0f7ea24f35be14de4ba1629",
+      "tier": "runtime",
+      "category": "content",
+      "icon": "HelpCircle",
+      "author": "Sektor Core",
+      "license": "MIT OR Apache-2.0",
+      "verified": true,
+      "featured": false,
+      "viewMode": "table",
+      "publicApi": true,
+      "fields": [
+        {
+          "key": "question",
+          "label": "Question",
+          "type": "text",
+          "required": true,
+          "max": 200
+        },
+        {
+          "key": "answer_md",
+          "label": "Answer (Markdown)",
+          "type": "markdown",
+          "required": true,
+          "max": 4000
+        },
+        {
+          "key": "category",
+          "label": "Category",
+          "type": "select",
+          "required": true,
+          "default": "general",
+          "options": [
+            {
+              "value": "general",
+              "label": "General"
+            },
+            {
+              "value": "pricing",
+              "label": "Pricing & Billing"
+            },
+            {
+              "value": "technical",
+              "label": "Technical"
+            },
+            {
+              "value": "shipping",
+              "label": "Shipping & Warranty"
+            }
+          ]
+        },
+        {
+          "key": "sort_order",
+          "label": "Sort Order",
+          "type": "number",
+          "required": true,
+          "default": 10,
+          "min": 0,
+          "max": 9999
+        }
+      ],
+      "defaultConfig": {
+        "emitJsonLd": true
+      },
+      "features": [
+        "Markdown answers with category tags and numeric sort_order",
+        "Zero-redeploy updates visible immediately on public routes",
+        "Agent-editable via cms_patch for fast documentation updates"
+      ],
+      "changelog": [
+        {
+          "version": "1.0.0",
+          "date": "2026-12-20",
+          "notes": [
+            "Initial runtime release."
+          ]
+        }
+      ],
+      "previewScreens": [
+        {
+          "id": "admin-table",
+          "label": "Admin Table",
+          "caption": "Ordered Q&A rows grouped by category.",
+          "sampleRecords": [
+            {
+              "question": "Does installing a Sector require redeploying the Worker?",
+              "answer_md": "No. Tier 1 Runtime Sectors activate immediately in D1 with zero downtime.",
+              "category": "technical",
+              "sort_order": 1
+            }
+          ]
+        },
+        {
+          "id": "record-form",
+          "label": "Record Form",
+          "caption": "Edit questions, Markdown answers, categories, and ordering."
+        },
+        {
+          "id": "public-output",
+          "label": "Public Output",
+          "caption": "Published FAQs ready for Astro accordions and FAQPage schema.",
+          "publicEndpoint": "/api/public/sectors/faq-builder"
+        },
+        {
+          "id": "mcp-json",
+          "label": "MCP JSON",
+          "caption": "Agents maintain FAQs with cms_patch.",
+          "mcpExample": {
+            "tool": "cms_read",
+            "arguments": {
+              "target": "records",
+              "slug": "faq-builder"
+            }
+          }
+        }
+      ],
+      "d1Footprint": "Shared sektor_module_records (~0.7 KB/FAQ)",
+      "permissions": [
+        "records:read",
+        "records:write",
+        "public:read"
+      ],
+      "tags": [
+        "faq",
+        "help",
+        "docs",
+        "markdown"
+      ]
+    },
+    {
+      "slug": "seo-pack",
+      "name": "SEO Pack",
+      "tagline": "Per-route structured data (JSON-LD) rules and OpenGraph defaults for Astro SSR pages.",
+      "description": "Attach Organization, LocalBusiness, Product, or Article JSON-LD blocks and OpenGraph fallback defaults to route patterns without touching Astro templates.",
+      "version": "1.0.0",
+      "sektorCompat": ">=2.1.0 <3.0.0",
+      "sha256": "c69414dc531d8b51879047ac73dd2f3860d4a329b7556f6236eaab070fb9a0ca",
+      "tier": "runtime",
+      "category": "seo",
+      "icon": "SearchCheck",
+      "author": "Sektor Core",
+      "license": "MIT OR Apache-2.0",
+      "verified": true,
+      "featured": false,
+      "viewMode": "table",
+      "publicApi": true,
+      "fields": [
+        {
+          "key": "schema_type",
+          "label": "Schema.org Type",
+          "type": "select",
+          "required": true,
+          "default": "Organization",
+          "options": [
+            {
+              "value": "Organization",
+              "label": "Organization"
+            },
+            {
+              "value": "LocalBusiness",
+              "label": "LocalBusiness"
+            },
+            {
+              "value": "Product",
+              "label": "Product"
+            },
+            {
+              "value": "Article",
+              "label": "Article"
+            },
+            {
+              "value": "FAQPage",
+              "label": "FAQPage"
+            }
+          ]
+        },
+        {
+          "key": "route_pattern",
+          "label": "Route Pattern",
+          "type": "text",
+          "required": true,
+          "max": 120,
+          "placeholder": "/ or /products/*"
+        },
+        {
+          "key": "json_ld",
+          "label": "JSON-LD Payload",
+          "type": "textarea",
+          "required": true,
+          "max": 8000
+        },
+        {
+          "key": "og_defaults",
+          "label": "OpenGraph Defaults (JSON)",
+          "type": "textarea",
+          "max": 2000
+        }
+      ],
+      "defaultConfig": {
+        "canonicalBase": "",
+        "twitterCard": "summary_large_image"
+      },
+      "features": [
+        "Route-matched JSON-LD structured data templates",
+        "Centralized OpenGraph metadata defaults",
+        "Public read endpoint for Astro SiteLayout injection"
+      ],
+      "changelog": [
+        {
+          "version": "1.0.0",
+          "date": "2026-12-20",
+          "notes": [
+            "Initial runtime release."
+          ]
+        }
+      ],
+      "previewScreens": [
+        {
+          "id": "admin-table",
+          "label": "Admin Table",
+          "caption": "Route-level structured data entries.",
+          "sampleRecords": [
+            {
+              "schema_type": "Organization",
+              "route_pattern": "/",
+              "json_ld": "{\"@context\":\"https://schema.org\",\"@type\":\"Organization\",\"name\":\"Sektor\"}",
+              "og_defaults": "{\"type\":\"website\"}"
+            }
+          ]
+        },
+        {
+          "id": "record-form",
+          "label": "Record Form",
+          "caption": "Pick Schema.org type, route pattern, and JSON-LD block."
+        },
+        {
+          "id": "public-output",
+          "label": "Public Output",
+          "caption": "Read-only SEO ruleset for SSR head injection.",
+          "publicEndpoint": "/api/public/sectors/seo-pack"
+        },
+        {
+          "id": "mcp-json",
+          "label": "MCP JSON",
+          "caption": "Agents audit and update structured data via cms_patch.",
+          "mcpExample": {
+            "tool": "cms_read",
+            "arguments": {
+              "target": "records",
+              "slug": "seo-pack"
+            }
+          }
+        }
+      ],
+      "d1Footprint": "Shared sektor_module_records (~0.8 KB/rule)",
+      "permissions": [
+        "records:read",
+        "records:write",
+        "public:read"
+      ],
+      "tags": [
+        "seo",
+        "json-ld",
+        "opengraph",
+        "schema-org"
+      ]
+    }
+  ]
+}

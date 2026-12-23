@@ -1,0 +1,15 @@
+{
+  "name": "@sektor/cli",
+  "version": "2.1.0",
+  "type": "module",
+  "description": "Sektor command line: validate, sync, ingest media, doctor and scaffold modules.",
+  "license": "MIT OR Apache-2.0",
+  "bin": { "sektor": "./dist/sektor.mjs" },
+  "files": ["dist"],
+  "scripts": {
+    "build": "esbuild src/index.ts --bundle --platform=node --format=esm --target=node22 --outfile=dist/sektor.mjs --log-level=warning",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": { "@sektor/core": "workspace:*" },
+  "devDependencies": { "@types/node": "^22.0.0", "esbuild": "^0.28.0", "typescript": "6.0.3" }
+}

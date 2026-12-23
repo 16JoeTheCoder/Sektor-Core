@@ -1,0 +1,56 @@
+---
+import { PREVIEW_PARAM, resolveText } from "@sektor/core";
+import { env } from "cloudflare:workers";
+import { renderMarkdown, safeUrl } from "../../components/markdown";
+import SiteLayout from "../../layouts/SiteLayout.astro";
+import { createPublicLoader } from "../../server/public";
+
+const slug = Astro.params.slug ?? "";
+const loader = createPublicLoader(env, Astro.request);
+const preview = Astro.url.searchParams.get(PREVIEW_PARAM) === "1" && (await loader.canPreview());
+const [site, post] = await Promise.all([loader.site(), loader.post(slug, { draft: preview })]);
+if (!post) Astro.response.status = 404;
+
+const title = post ? resolveText(post.title, site.facts) : "";
+const excerpt = post ? resolveText(post.excerpt, site.facts) : "";
+const body = post ? resolveText(post.body, site.facts) : "";
+const coverUrl = post?.cover ? safeUrl(post.cover.url) : "";
+const formatDate = (value: string | null) => {
+  if (!value) return "";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "" : date.toISOString().slice(0, 10);
+};
+const seo = post
+  ? {
+      title: resolveText(post.seo.title || title, site.facts),
+      description: resolveText(post.seo.description || excerpt, site.facts),
+      ...(post.seo.ogImage || coverUrl ? { ogImage: post.seo.ogImage || coverUrl } : {}),
+    }
+  : { title: "Post not found | " + resolveText(String(site.facts.site_name ?? site.manifest.site.name), site.facts), description: "" };
+---
+{post ? (
+  <SiteLayout site={site} seo={seo} type="article" publishedAt={post.publishedAt} draft={preview}>
+    <article class="post wrap">
+      <header>
+        <a class="post-back" href="/blog">← All posts</a>
+        <h1 class="display post-title">{title}</h1>
+        {excerpt && <p class="lede">{excerpt}</p>}
+        <p class="meta">
+          {post.author && <span>{post.author} · </span>}
+          {post.publishedAt && <time datetime={post.publishedAt}>{formatDate(post.publishedAt)}</time>}
+          {" · "}
+          <span>{post.readingMinutes} min read</span>
+        </p>
+      </header>
+      {coverUrl && <img src={coverUrl} alt={post.cover?.alt ?? ""} decoding="async" />}
+      <div class="prose" set:html={renderMarkdown(body)}></div>
+    </article>
+  </SiteLayout>
+) : (
+  <SiteLayout site={site} seo={seo}>
+    <section class="section wrap">
+      <h1 class="display">Post not found</h1>
+      <p class="lede">Nothing is published at this address.</p>
+    </section>
+  </SiteLayout>
+)}

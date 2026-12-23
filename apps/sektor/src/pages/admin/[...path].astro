@@ -1,0 +1,36 @@
+---
+import AdminApp from "../../admin/AdminApp";
+import "../../styles/admin.css";
+Astro.response.headers.set("Cache-Control", "private, no-store");
+---
+<!doctype html>
+<html lang="en" data-admin-theme="slate-blue">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <meta name="theme-color" content="#060A13" />
+    <meta name="color-scheme" content="dark" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <title>Sektor admin</title>
+    <script is:inline>
+      (function () {
+        try {
+          var valid = ["slate-blue", "obsidian-carbon", "midnight-cobalt", "architectural-vellum", "crisp-paper"];
+          var stored = localStorage.getItem("sektor.admin.theme");
+          if (stored && valid.indexOf(stored) !== -1) {
+            document.documentElement.dataset.adminTheme = stored;
+          }
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="admin">
+      <AdminApp client:only="react">
+        <div slot="fallback" class="boot" role="status"><span class="boot-bar"></span><span class="sr-only">Loading the admin</span></div>
+      </AdminApp>
+    </div>
+    <noscript><p class="boot">The admin needs JavaScript.</p></noscript>
+  </body>
+</html>

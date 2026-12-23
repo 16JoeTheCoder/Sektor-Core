@@ -1,0 +1,20 @@
+{
+  "name": "sektor",
+  "version": "2.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Private standalone Sektor starter template synced with 16JoeTheCoder/Sektor.",
+  "license": "MIT OR Apache-2.0",
+  "packageManager": "pnpm@10.34.10",
+  "engines": { "node": ">=22.23.0" },
+  "scripts": {
+    "dev": "corepack pnpm --filter @sektor/app run dev",
+    "build": "corepack pnpm -r build",
+    "typecheck": "corepack pnpm -r typecheck",
+    "test": "node tests/starter.smoke.mjs",
+    "deploy": "corepack pnpm -r build && corepack pnpm --filter @sektor/app run deploy"
+  },
+  "devDependencies": {
+    "typescript": "6.0.3"
+  }
+}

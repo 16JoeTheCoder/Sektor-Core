@@ -1,0 +1,30 @@
+---
+/** Anonymous page timing and fault reporting. No cookies, no identifiers. */
+---
+<script is:inline>
+(function () {
+  if (!navigator.sendBeacon) return;
+  var sent = 0, path = location.pathname;
+  function send(event) {
+    if (sent > 8) return;
+    sent += 1;
+    event.path = path;
+    navigator.sendBeacon("/_sektor/telemetry", new Blob([JSON.stringify(event)], { type: "application/json" }));
+  }
+  addEventListener("error", function (event) {
+    var target = event.target;
+    if (target && target.tagName === "IMG") {
+      var url = new URL(target.currentSrc || target.src, location.href);
+      send({ kind: "broken_media", detail: (url.origin === location.origin ? url.pathname : url.href).slice(0, 500) });
+    } else if (event.message && event.filename && event.filename.indexOf(location.origin) === 0) {
+      send({ kind: "client_error", detail: String(event.message).slice(0, 500) });
+    }
+  }, true);
+  addEventListener("load", function () {
+    var nav = performance.getEntriesByType("navigation")[0];
+    var event = { kind: "pageview" };
+    if (nav && nav.responseStart > 0) event.ms = Math.min(120000, Math.round(nav.responseStart));
+    send(event);
+  });
+})();
+</script>

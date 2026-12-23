@@ -1,0 +1,9 @@
+---
+interface Props { slug: string }
+const { slug } = Astro.props;
+---
+<sektor-preview data-slug={slug} hidden></sektor-preview>
+<script>
+  import { startPreview } from "./preview-client";
+  startPreview();
+</script>

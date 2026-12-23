@@ -1,0 +1,16 @@
+---
+import { env } from "cloudflare:workers";
+import SiteLayout from "../layouts/SiteLayout.astro";
+import { createPublicLoader } from "../server/public";
+
+const site = await createPublicLoader(env, Astro.request).site();
+Astro.response.status = 404;
+---
+<SiteLayout site={site} seo={{ title: "Page not found", description: "", noindex: true }}>
+  <section class="section wrap">
+    <p class="eyebrow">404 · Not found</p>
+    <h1 class="display">Page not found</h1>
+    <p class="lede">Nothing is published at this address.</p>
+    <p><a class="btn" href="/">Go home</a></p>
+  </section>
+</SiteLayout>

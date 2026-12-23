@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "author": "Site Owner",
+  "telemetryPaths": [
+    { "path": "/", "base": 70 }
+  ],
+  "sampleEdits": [],
+  "posts": []
+}

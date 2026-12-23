@@ -1,0 +1,15 @@
+{
+  "name": "@sektor/core",
+  "version": "2.1.0",
+  "type": "module",
+  "description": "Pure-TypeScript engine behind Sektor: contracts, schema validation, JSON Patch, APCA, launch policy, media parsing, noise filtering, branch merge.",
+  "license": "MIT OR Apache-2.0",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts",
+    "./contracts": "./src/contracts.ts"
+  },
+  "scripts": { "typecheck": "tsc -p tsconfig.json" },
+  "dependencies": { "zod": "4.6.7" },
+  "devDependencies": { "typescript": "6.0.3" }
+}

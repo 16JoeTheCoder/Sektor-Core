@@ -1,0 +1,38 @@
+---
+/** A unique generative mark per plugin: the slug seeds the pattern, the category picks the family. */
+import { hash, pts, r1, rng } from "./seed";
+
+interface Props { slug: string; category?: string; size?: number; class?: string }
+const { slug, category = "content", size = 240, class: cls = "" } = Astro.props;
+const rand = rng(hash(slug));
+const c = 120;
+const family = ({ commerce: "bars", operations: "arcs", seo: "rays", "lead-gen": "funnel", location: "contours", content: "lines" } as Record<string, string>)[category] ?? "lines";
+const arcs = Array.from({ length: 7 }, (_, i) => {
+  const r = 26 + i * 13, a0 = rand() * Math.PI * 2, a1 = a0 + 0.8 + rand() * 3.6;
+  const p = (a: number) => `${r1(c + Math.cos(a) * r)} ${r1(c + Math.sin(a) * r)}`;
+  return { d: `M${p(a0)} A${r} ${r} 0 ${a1 - a0 > Math.PI ? 1 : 0} 1 ${p(a1)}`, hot: i === 2 || i === 5 };
+});
+const bars = Array.from({ length: 9 }, (_, i) => ({ x: 34 + i * 20, h: r1(30 + rand() * 120), hot: rand() > 0.72 }));
+const rays = Array.from({ length: 28 }, (_, i) => { const a = (i / 28) * Math.PI * 2, l = 40 + rand() * 62; return { x2: r1(c + Math.cos(a) * l), y2: r1(c + Math.sin(a) * l), hot: l > 92 }; });
+const funnel = Array.from({ length: 8 }, (_, i) => { const y = 40 + i * 21, half = 92 - i * 10 - rand() * 6; return { pts: pts([[c - half, y], [c + half, y]]), hot: i === 7 }; });
+const contours = Array.from({ length: 7 }, (_, i) => {
+  const r = 16 + i * 14;
+  const ring = Array.from({ length: 24 }, (_, k) => { const a = (k / 24) * Math.PI * 2, j = r + (rand() - 0.5) * 9; return [c + 10 + Math.cos(a) * j, c - 6 + Math.sin(a) * j * 0.86] as [number, number]; });
+  return { pts: pts(ring), hot: i === 0 };
+});
+const lines = Array.from({ length: 11 }, (_, i) => ({ y: 36 + i * 17, x2: r1(70 + rand() * 140), hot: i === 3 }));
+const dots = Array.from({ length: 64 }, (_, i) => ({ x: 22 + (i % 8) * 28, y: 22 + Math.floor(i / 8) * 28, on: rand() > 0.7 }));
+---
+<svg class:list={["sb-art sb-glyph", cls]} viewBox="0 0 240 240" width={size} height={size} aria-hidden="true">
+  <rect width="240" height="240" fill="#121115" />
+  {dots.map((d) => <circle cx={d.x} cy={d.y} r={d.on ? 1.6 : 0.9} fill={d.on ? "#4A4450" : "#26232A"} />)}
+  <g fill="none" stroke-linecap="square" stroke-width="3">
+    {family === "arcs" && arcs.map((a) => <path d={a.d} stroke={a.hot ? "#FF6A3D" : "#5A5360"} />)}
+    {family === "bars" && bars.map((b) => <rect x={b.x} y={200 - b.h} width="12" height={b.h} fill={b.hot ? "#FF6A3D" : "#3A3540"} stroke="none" />)}
+    {family === "rays" && rays.map((r) => <line x1={c} y1={c} x2={r.x2} y2={r.y2} stroke={r.hot ? "#FF6A3D" : "#4A4450"} stroke-width="2" />)}
+    {family === "funnel" && funnel.map((f) => <polyline points={f.pts} stroke={f.hot ? "#FF6A3D" : "#5A5360"} stroke-width="6" />)}
+    {family === "contours" && contours.map((k) => <polygon points={k.pts} stroke={k.hot ? "#FF6A3D" : "#4A4450"} stroke-width="1.6" />)}
+    {family === "lines" && lines.map((l) => <line x1="40" y1={l.y} x2={l.x2} y2={l.y} stroke={l.hot ? "#FF6A3D" : "#4A4450"} stroke-width="5" />)}
+  </g>
+  <rect x="0.5" y="0.5" width="239" height="239" fill="none" stroke="#2A262E" />
+</svg>

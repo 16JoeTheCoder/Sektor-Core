@@ -1,0 +1,22 @@
+/** Inner SVG markup for the icon values in sektor.schema.json (Lucide, ISC). Static strings only, never content. */
+export const ICONS: Readonly<Record<string, string>> = {
+  Box: "<path d='M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z'></path><path d='m3.3 7 8.7 5 8.7-5'></path><path d='M12 22V12'></path>",
+  Database: "<ellipse cx='12' cy='5' rx='9' ry='3'></ellipse><path d='M3 5v14a9 3 0 0 0 18 0V5'></path><path d='M3 12a9 3 0 0 0 18 0'></path>",
+  Image: "<rect width='18' height='18' x='3' y='3' rx='2' ry='2'></rect><circle cx='9' cy='9' r='2'></circle><path d='m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21'></path>",
+  Bot: "<path d='M12 8V4H8'></path><rect width='16' height='12' x='4' y='8' rx='2'></rect><path d='M2 14h2'></path><path d='M20 14h2'></path><path d='M15 13v2'></path><path d='M9 13v2'></path>",
+  ShieldCheck: "<path d='M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z'></path><path d='m9 12 2 2 4-4'></path>",
+  Palette: "<path d='M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z'></path><circle cx='13.5' cy='6.5' r='.5' fill='currentColor'></circle><circle cx='17.5' cy='10.5' r='.5' fill='currentColor'></circle><circle cx='6.5' cy='12.5' r='.5' fill='currentColor'></circle><circle cx='8.5' cy='7.5' r='.5' fill='currentColor'></circle>",
+  GitBranch: "<path d='M15 6a9 9 0 0 0-9 9V3'></path><circle cx='18' cy='6' r='3'></circle><circle cx='6' cy='18' r='3'></circle>",
+  Rocket: "<path d='M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5'></path><path d='M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09'></path><path d='M9 12a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.4 22.4 0 0 1-4 2z'></path><path d='M9 12H4s.55-3.03 2-4c1.62-1.08 5 .05 5 .05'></path>",
+  Layers: "<path d='M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z'></path><path d='M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12'></path><path d='M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17'></path>",
+  Terminal: "<path d='M12 19h8'></path><path d='m4 17 6-6-6-6'></path>",
+  Blocks: "<rect width='7' height='7' x='14' y='3' rx='1'></rect><path d='M10 21V8a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-5a1 1 0 0 0-1-1H3'></path>",
+  Code2: "<path d='m18 16 4-4-4-4'></path><path d='m6 8-4 4 4 4'></path><path d='m14.5 4-5 16'></path>",
+  Menu: "<path d='M4 5h16'></path><path d='M4 12h16'></path><path d='M4 19h16'></path>",
+  X: "<path d='M18 6 6 18'></path><path d='m6 6 12 12'></path>",
+  ArrowRight: "<path d='M5 12h14'></path><path d='m12 5 7 7-7 7'></path>",
+  ArrowUpRight: "<path d='M7 7h10v10'></path><path d='M7 17 17 7'></path>",
+  ArrowLeft: "<path d='M19 12H5'></path><path d='m12 19-7-7 7-7'></path>",
+  Check: "<path d='M20 6 9 17l-5-5'></path>",
+  RotateCcw: "<path d='M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8'></path><path d='M3 3v5h5'></path>",
+};

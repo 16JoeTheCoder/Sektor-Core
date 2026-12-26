@@ -1,24 +1,33 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import type { AdminThemeState, CustomAdminTheme } from "@sektor/core";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api, errorMessage, isCode } from "../lib/api";
 import { toast } from "../lib/dialog";
 import {
-  ADMIN_THEMES,
   DEFAULT_ADMIN_THEME,
   applyAdminTheme,
+  builtInTheme,
+  expandCustomTheme,
   isAdminThemeId,
   readStoredAdminTheme,
-  type AdminThemeDef,
-  type AdminThemeId,
+  type AdminThemeSelection,
+  type ResolvedAdminTheme,
 } from "./theme";
 
 export interface AdminThemeContextValue {
-  themeId: AdminThemeId;
-  theme: AdminThemeDef;
+  themeId: AdminThemeSelection;
+  theme: ResolvedAdminTheme;
   saving: boolean;
-  setTheme: (next: AdminThemeId) => Promise<void>;
+  setTheme: (next: AdminThemeSelection) => Promise<void>;
+  /** Paints a palette without saving it (live preview in the theme builder). */
+  previewTheme: (theme: ResolvedAdminTheme | null) => void;
 }
 
 const AdminThemeContext = createContext<AdminThemeContextValue | null>(null);
+
+const resolveState = (state: AdminThemeState): ResolvedAdminTheme | null => {
+  if (isAdminThemeId(state.themeId)) return builtInTheme(state.themeId);
+  return state.custom ? expandCustomTheme(state.custom as CustomAdminTheme) : null;
+};
 
 export function AdminThemeProvider({
   authenticated = false,
@@ -29,81 +38,50 @@ export function AdminThemeProvider({
   persistRemote?: boolean;
   children: ReactNode;
 }) {
-  const [themeId, setThemeId] = useState<AdminThemeId>(() => {
-    const initial = readStoredAdminTheme();
-    applyAdminTheme(initial);
-    return initial;
-  });
+  const [theme, setThemeState] = useState<ResolvedAdminTheme>(() => applyAdminTheme(readStoredAdminTheme()));
   const [saving, setSaving] = useState(false);
 
-  useEffect(() => {
-    applyAdminTheme(themeId);
-  }, [themeId]);
+  const commit = useCallback((next: ResolvedAdminTheme) => setThemeState(applyAdminTheme(next)), []);
 
   useEffect(() => {
     if (!authenticated) return;
     let cancelled = false;
     api("GET /api/settings/admin-theme")
       .then((res) => {
-        if (!cancelled && isAdminThemeId(res.themeId)) {
-          setThemeId(res.themeId);
-          applyAdminTheme(res.themeId);
-        }
+        const next = resolveState(res);
+        if (!cancelled && next) commit(next);
       })
       .catch(() => {
-        // Keep local theme silently if endpoint is unavailable or restricted.
+        // Keep the local theme if the endpoint is unavailable.
       });
-    return () => {
-      cancelled = true;
-    };
-  }, [authenticated]);
+    return () => { cancelled = true; };
+  }, [authenticated, commit]);
 
-  const setTheme = useCallback(
-    async (next: AdminThemeId) => {
-      if (!isAdminThemeId(next)) return;
-      setThemeId(next);
-      applyAdminTheme(next);
-      if (!authenticated || !persistRemote) return;
-      setSaving(true);
-      try {
-        const res = await api("PUT /api/settings/admin-theme", { body: { themeId: next } });
-        if (isAdminThemeId(res.themeId)) {
-          setThemeId(res.themeId);
-          applyAdminTheme(res.themeId);
-        }
-      } catch (error) {
-        if (!isCode(error, "FORBIDDEN") && !isCode(error, "UNAUTHORIZED")) {
-          toast(`Theme applied locally (${errorMessage(error)})`, "warn");
-        }
-      } finally {
-        setSaving(false);
-      }
-    },
-    [authenticated, persistRemote],
-  );
+  const setTheme = useCallback(async (next: AdminThemeSelection) => {
+    if (isAdminThemeId(next)) commit(builtInTheme(next));
+    if (!authenticated || !persistRemote) return;
+    setSaving(true);
+    try {
+      const resolved = resolveState(await api("PUT /api/settings/admin-theme", { body: { themeId: next } }));
+      if (resolved) commit(resolved);
+    } catch (error) {
+      if (!isCode(error, "FORBIDDEN") && !isCode(error, "UNAUTHORIZED")) toast(`Theme applied locally (${errorMessage(error)})`, "warn");
+    } finally {
+      setSaving(false);
+    }
+  }, [authenticated, persistRemote, commit]);
 
-  const value = useMemo<AdminThemeContextValue>(
-    () => ({
-      themeId,
-      theme: ADMIN_THEMES[themeId] ?? ADMIN_THEMES[DEFAULT_ADMIN_THEME],
-      saving,
-      setTheme,
-    }),
-    [themeId, saving, setTheme],
-  );
+  // Stable identity: a preview cleanup must restore the theme current at that moment, not the one it closed over.
+  const current = useRef(theme);
+  current.current = theme;
+  const previewTheme = useCallback((preview: ResolvedAdminTheme | null) => { applyAdminTheme(preview ?? current.current); }, []);
 
+  const value = useMemo<AdminThemeContextValue>(() => ({ themeId: theme.id, theme, saving, setTheme, previewTheme }), [theme, saving, setTheme, previewTheme]);
   return <AdminThemeContext.Provider value={value}>{children}</AdminThemeContext.Provider>;
 }
 
 export function useAdminTheme(): AdminThemeContextValue {
   const ctx = useContext(AdminThemeContext);
-  if (!ctx) {
-    return {
-      themeId: DEFAULT_ADMIN_THEME,
-      theme: ADMIN_THEMES[DEFAULT_ADMIN_THEME],
-      saving: false,
-      setTheme: async () => {},
-    };
-  }
-  return ctx;
+  if (ctx) return ctx;
+  return { themeId: DEFAULT_ADMIN_THEME, theme: builtInTheme(DEFAULT_ADMIN_THEME), saving: false, setTheme: async () => {}, previewTheme: () => {} };
 }

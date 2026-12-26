@@ -1,0 +1,20 @@
+---
+import Picture from "../Picture.astro";
+import { list, media, resolveFactsText, rootAttrs, textHook, type SectionProps } from "../props";
+
+type Props = SectionProps;
+const { section, facts, index, edit } = Astro.props;
+const p = section.props;
+const f = textHook(edit);
+const images = list(p.images).map(media).filter((m) => m !== null);
+const columns = Math.min(4, Math.max(2, Math.round(Number(p.columns) || 3)));
+const Title = index === 0 ? "h1" : "h2";
+---
+<section {...rootAttrs(section, edit)} class="sb sb-gallery">
+  <div class="sb-wrap">
+    {p.title && <Title class="sb-h2" {...f("/title")}>{resolveFactsText(p.title, facts)}</Title>}
+    <ul class="sb-gallery-grid" role="list" style={`--cols:${columns}`}>
+      {images.map((image, i) => <li style={`--i:${i}`}><Picture image={image!} sizes={`(min-width: 960px) ${Math.round(100 / columns)}vw, 50vw`} /></li>)}
+    </ul>
+  </div>
+</section>

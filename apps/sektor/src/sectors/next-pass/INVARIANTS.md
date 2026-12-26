@@ -1,0 +1,10 @@
+- Package commands only through `corepack pnpm`; Playwright runs locally.
+- External `/mcp` exposes exactly 5 tools (`site_brief`, `cms_read`, `cms_patch`, `cms_verify`, `cms_memory`); new capabilities are new actions on these tools. The L0 site brief stays at or under 380 tokens.
+- Public Astro pages ship 0 KB of React, admin, Operator, Recharts, friction-capture or retrieval JavaScript.
+- `apps/sektor/src/components/props.ts` keeps its exports.
+- `wrangler.jsonc` only (never `wrangler.toml`), `@astrojs/cloudflare@14.x`, `SEKTOR_PBKDF2_ITERS=25000`, licence `MIT OR Apache-2.0`.
+- Everything fits Cloudflare Workers Free: 10 ms CPU per request and cron run, 50 subrequests per invocation, 1,000 KV writes a day, D1 100,000 rows written and 5M rows read a day, one hourly cron per site.
+- Schema changes go through `bootstrap.ts` only: additive, idempotent, one-way (`SCHEMA_VERSION` never goes down).
+- Every permission for backlog, memory, knowledge and upgrades goes through `canDo` in `packages/core/src/access.ts`; the agent (`actor: "agent"`) never inherits human-only powers, and a turn that saw untrusted text needs approval for every write.
+- Secrets never enter memory, the backlog or the knowledge index (`findSecret` in `packages/core/src/secret-filter.ts`).
+- No claim of "verified" without an automated test or a looked-at screenshot.

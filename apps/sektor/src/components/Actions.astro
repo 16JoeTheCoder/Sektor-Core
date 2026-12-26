@@ -1,0 +1,35 @@
+---
+import type { FactValue } from "@sektor/core";
+import Icon from "./Icon.astro";
+import { link, textHook } from "./props";
+
+interface Props {
+  primary: unknown;
+  secondary?: unknown;
+  primaryPath: string;
+  secondaryPath?: string;
+  facts?: Record<string, FactValue>;
+  edit: boolean;
+  align?: "left" | "center";
+}
+
+const { primary, secondary, primaryPath, secondaryPath = "", facts, edit, align = "left" } = Astro.props;
+const main = link(primary, facts);
+const second = link(secondary, facts);
+const f = textHook(edit);
+---
+{(main || second) && (
+  <div class:list={["actions", { "actions-center": align === "center" }]}>
+    {main && (
+      <a class="btn btn-main" href={main.href}>
+        <span {...f(`${primaryPath}/label`)}>{main.label}</span>{" "}
+        <Icon name="ArrowRight" size={16} />
+      </a>
+    )}
+    {second && (
+      <a class="btn btn-quiet" href={second.href}>
+        <span {...f(`${secondaryPath}/label`)}>{second.label}</span>
+      </a>
+    )}
+  </div>
+)}

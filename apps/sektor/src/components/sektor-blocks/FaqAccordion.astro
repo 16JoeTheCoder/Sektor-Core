@@ -1,0 +1,24 @@
+---
+import { records, resolveFactsText, rootAttrs, textHook, type SectionProps } from "../props";
+
+type Props = SectionProps;
+const { section, facts, index, edit } = Astro.props;
+const p = section.props;
+const f = textHook(edit);
+const t = (v: unknown) => resolveFactsText(v, facts);
+const items = records(p.items).map((i) => ({ q: t(i.question), a: t(i.answer) }));
+const Title = index === 0 ? "h1" : "h2";
+---
+<section {...rootAttrs(section, edit)} class="sb sb-faq">
+  <div class="sb-wrap sb-faq-grid">
+    {p.title && <Title class="sb-h2" {...f("/title")}>{t(p.title)}</Title>}
+    <div class="sb-faq-list">
+      {items.map((item, i) => (
+        <details class="sb-faq-item" name={`faq-${section.id}`}>
+          <summary><span {...f(`/items/${i}/question`)}>{item.q}</span><span class="sb-faq-mark" aria-hidden="true"></span></summary>
+          <p {...f(`/items/${i}/answer`)}>{item.a}</p>
+        </details>
+      ))}
+    </div>
+  </div>
+</section>

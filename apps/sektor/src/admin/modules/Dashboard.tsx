@@ -518,12 +518,12 @@ const EDIT_DOCK: { label: string; href: string; icon: LucideIcon }[] = [
   { label: "Upload media", href: "/admin/media?upload=1", icon: Upload },
   { label: "Write post", href: "/admin/blog?new=1", icon: PenLine },
   { label: "Sectors Store", href: "/admin/store", icon: Store },
-  { label: "Open playground", href: "/admin/agents", icon: Bot },
+  { label: "Open playground", href: "/admin/agent/mcp", icon: Bot },
 ];
 
 const VIEW_DOCK: { label: string; href: string; icon: LucideIcon }[] = [
   { label: "Sectors Store", href: "/admin/store", icon: Store },
-  { label: "Open playground", href: "/admin/agents", icon: Bot },
+  { label: "Open playground", href: "/admin/agent/mcp", icon: Bot },
 ];
 
 export default function Dashboard() {
@@ -629,7 +629,7 @@ export default function Dashboard() {
             value={String(savedShare(data))}
             unit="%"
             detail={`${formatCompact(kpis.tokenSavings.value)} tokens in 14 days, modelled`}
-            href="/admin/agents"
+            href="/admin/agent/mcp"
           />
         </div>
       </div>

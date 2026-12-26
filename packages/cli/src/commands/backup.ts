@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { backupTriggerSchema, type RouteRes } from "@sektor/core";
-import { CliError, createClient, pass, type Args } from "../cli";
+import { CliError, createClient, noRedirect, pass, type Args } from "../cli";
 
 export async function backup(args: Args): Promise<number> {
   const client = createClient(args);
@@ -32,8 +32,8 @@ export async function backup(args: Args): Promise<number> {
     const token = args.flags.get("token") ?? process.env.SEKTOR_TOKEN ?? "";
     const response = await fetch(`${client.origin}/api/versions/backups/${encodeURIComponent(record.id)}/download`, {
       headers: { Authorization: `Bearer ${token}` },
-      redirect: "error",
-    });
+      redirect: "manual",
+    }).then(noRedirect);
     if (!response.ok) {
       throw new CliError(`Backup created (${record.id}), but download failed with HTTP ${response.status}.`);
     }

@@ -1,0 +1,33 @@
+---
+import { list, records, resolveFactsText, rootAttrs, textHook, type SectionProps } from "../props";
+
+type Props = SectionProps;
+const { section, facts, index, edit } = Astro.props;
+const p = section.props;
+const f = textHook(edit);
+const t = (v: unknown) => resolveFactsText(v, facts);
+const columns = list(p.columns).map(t);
+const rows = records(p.rows).map((r) => ({ label: t(r.label), values: list(r.values).map(t), highlight: r.highlight === true }));
+const Title = index === 0 ? "h1" : "h2";
+---
+<section {...rootAttrs(section, edit)} class="sb sb-compare">
+  <div class="sb-wrap">
+    <header class="sb-head">
+      {p.title && <Title class="sb-h2" {...f("/title")}>{t(p.title)}</Title>}
+      {p.intro && <p class="sb-lede" {...f("/intro")}>{t(p.intro)}</p>}
+    </header>
+    <div class="sb-compare-scroll" tabindex="0" role="region" aria-label={t(p.title) || "Comparison"}>
+      <table class="sb-compare-table">
+        <thead><tr><th scope="col"><span class="sr-only">Feature</span></th>{columns.map((c, i) => <th scope="col" {...f(`/columns/${i}`)}>{c}</th>)}</tr></thead>
+        <tbody>
+          {rows.map((row, r) => (
+            <tr class:list={[row.highlight && "sb-compare-hot"]}>
+              <th scope="row" {...f(`/rows/${r}/label`)}>{row.label}</th>
+              {columns.map((_, c) => <td {...f(`/rows/${r}/values/${c}`)}>{row.values[c] ?? ""}</td>)}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>

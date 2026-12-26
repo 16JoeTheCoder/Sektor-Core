@@ -8,6 +8,8 @@ import { initModule } from "./commands/init-module";
 import { ingest } from "./commands/media";
 import { sector } from "./commands/sector";
 import { sync } from "./commands/sync";
+import { repo } from "./commands/repo";
+import { stock } from "./commands/stock";
 import { upgrade } from "./commands/upgrade";
 import { validateManifest } from "./commands/validate";
 
@@ -38,6 +40,10 @@ async function main(argv: string[]): Promise<number> {
       return backup(args);
     case "upgrade":
       return upgrade(args);
+    case "repo":
+      return repo(rest[0], args);
+    case "stock":
+      return stock(rest[0], args);
     case "init-module":
       return initModule(rest[0], args);
     default:

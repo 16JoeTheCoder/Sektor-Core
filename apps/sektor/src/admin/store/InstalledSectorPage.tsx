@@ -41,6 +41,8 @@ import {
   StatusBadge,
 } from "../ui/kit";
 import { TabBar } from "../ui/tabs";
+import { AgentButton } from "../ui/AgentButton";
+import { TemplateFieldsDrawer } from "./TemplateFieldsDrawer";
 
 const PAGE_SIZE = 50;
 const TITLE_TYPES = ["text", "textarea", "url"];
@@ -608,6 +610,7 @@ export default function InstalledSectorPage() {
   const { installedSectors, canEdit, reloadSectors, reloadModules } = useAdmin();
   const detail = useApi(slug ? "GET /api/sectors/registry/:slug" : null, { params: { slug } });
   const [tab, setTab] = useState<"workspace" | "manage">("workspace");
+  const [fieldsOpen, setFieldsOpen] = useState(false);
 
   const { reload: reloadDetail } = detail;
   useEffect(() => {
@@ -654,7 +657,7 @@ export default function InstalledSectorPage() {
               {sector.tier === "code" ? "Tier 2 Code Sector" : "Tier 1 Runtime"}
             </Badge>
             <span className="num text-xs text-dim">v{sector.version}</span>
-            <span className="num text-xs text-soft">{plural(sector.recordCount, "record")}</span>
+            {!CustomCodePanel && <span className="num text-xs text-soft">{plural(sector.recordCount, "record")}</span>}
             {sector.manifest.publicApi && (
               <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-well py-0.5 pr-1 pl-2.5 text-xs">
                 <Globe size={12} className="text-ok" aria-hidden />
@@ -665,11 +668,14 @@ export default function InstalledSectorPage() {
           </span>
         }
       >
+        {!CustomCodePanel && canEdit && <Button size="sm" onClick={() => setFieldsOpen(true)} testId="open-template-fields">Template &amp; Fields</Button>}
+        <AgentButton source="sectors" label={sector.manifest.name} targetRef={`@sector:${sector.slug}`} focus={{ kind: sector.slug === "stock-manager" ? "stock" : sector.slug === "redirects-manager" ? "redirects" : sector.slug === "webhooks-automation" ? "webhooks" : "sector", slug: sector.slug }} />
         <Link href={`/admin/store/${sector.slug}`} className="btn btn-plain btn-sm">
           <ExternalLink size={14} aria-hidden />
           Store Page
         </Link>
       </PageHeader>
+      {fieldsOpen && <TemplateFieldsDrawer sector={sector} onClose={() => setFieldsOpen(false)} onChanged={async () => { await Promise.all([detail.reload(), reloadSectors()]); }} />}
 
       <TabBar
         label={`${sector.manifest.name} sections`}

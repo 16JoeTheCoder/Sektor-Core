@@ -1,0 +1,36 @@
+---
+import Actions from "../Actions.astro";
+import { resolveFactsText, rootAttrs, textHook, type SectionProps } from "../props";
+import DotGlobe from "./art/DotGlobe.astro";
+
+type Props = SectionProps & { brand?: string };
+const { section, facts, index, edit } = Astro.props;
+const p = section.props;
+const f = textHook(edit);
+const t = (v: unknown) => resolveFactsText(v, facts);
+const headline = t(p.headline);
+// Split the headline before its last sentence so the second line can carry the accent full stop.
+const match = /^(.*?[?!.])\s+(.+?)([.!?]?)$/.exec(headline);
+const wordmark = (resolveFactsText(facts.site_name ?? "Sektor", facts) || "Sektor").toUpperCase().slice(0, 12);
+const Title = index === 0 ? "h1" : "h2";
+---
+<section {...rootAttrs(section, edit)} class="sb sb-launch">
+  <div class="sb-wrap sb-launch-top">
+    <div>
+      {p.eyebrow && <p class="sb-label sb-accent-text" {...f("/eyebrow")}>{t(p.eyebrow)}</p>}
+      <Title class="sb-launch-title" {...f("/headline")}>
+        {match ? <Fragment>{match[1]}<br />{match[2]}<span class="sb-accent-text">{match[3] || "."}</span></Fragment> : headline}
+      </Title>
+    </div>
+    <div class="sb-launch-side">
+      {p.body && <p class="sb-lede" {...f("/body")}>{t(p.body)}</p>}
+      <Actions primary={p.primaryCta} secondary={p.secondaryCta} primaryPath="/primaryCta" secondaryPath="/secondaryCta" facts={facts} edit={edit} />
+    </div>
+  </div>
+  <div class="sb-wrap">
+    <div class="sb-launch-art">
+      <DotGlobe class="sb-launch-globe" tilt={0.95} />
+      <span class="sb-launch-word" aria-hidden="true">{[...wordmark].map((ch, i) => <span style={`--i:${i}`}>{ch}</span>)}</span>
+    </div>
+  </div>
+</section>

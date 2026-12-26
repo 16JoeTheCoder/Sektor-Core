@@ -1,0 +1,17 @@
+---
+import type { MediaRef } from "@sektor/core";
+import { focal } from "./props";
+interface Props { image: MediaRef; eager?: boolean; class?: string; sizes?: string }
+const { image, eager = false, class: className } = Astro.props;
+---
+<img
+  class={className}
+  src={image.url}
+  alt={image.alt}
+  width={image.width || undefined}
+  height={image.height || undefined}
+  loading={eager ? "eager" : "lazy"}
+  fetchpriority={eager ? "high" : undefined}
+  decoding="async"
+  style={`object-position:${focal(image)}`}
+/>

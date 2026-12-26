@@ -11,6 +11,8 @@ export interface FormContextValue extends FormState {
   /** Messages keyed by pointer. */
   errors: Record<string, string>;
   disabled: boolean;
+  /** The locale being edited when the site has more than one. Text fields then read and write `$i18n` maps. */
+  locale?: { code: string; defaultCode: string; multi: boolean } | null;
 }
 export const FormContext = createContext<FormContextValue | null>(null);
 export function useForm(): FormContextValue {

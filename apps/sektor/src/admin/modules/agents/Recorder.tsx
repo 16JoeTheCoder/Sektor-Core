@@ -62,7 +62,7 @@ export default function Recorder({ overview, compact = false }: { overview: Agen
       </div>
       {snapshots.error && !snapshots.data ? <ErrorState message={snapshots.error.message} onRetry={() => void snapshots.reload()} /> : !snapshots.data ? <Skeleton className="h-40" /> : list.length === 0 ? <Empty icon={RadioTower} title="No agent edits yet" body="Each edit an agent makes is recorded here with the steps to undo it." /> : (
         <><ol className="grid gap-2">{shown.map((snapshot) => <Step key={snapshot.id} snapshot={snapshot} onRolledBack={() => { void snapshots.reload(); reloadStatus(); }} />)}</ol>
-          {compact && list.length > shown.length && <Link href="/admin/agents/recorder" className="btn btn-plain mt-4 self-start">Show all {list.length} edits</Link>}</>
+          {compact && list.length > shown.length && <Link href="/admin/agent/history" className="btn btn-plain mt-4 self-start">Show all {list.length} edits</Link>}</>
       )}
     </Panel>
   );

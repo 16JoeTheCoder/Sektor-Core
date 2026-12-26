@@ -41,7 +41,7 @@ export function Hosts() {
         popover="manual"
         role="status"
         aria-live="polite"
-        className="pointer-events-none fixed top-auto right-4 bottom-4 left-4 z-50 m-0 w-auto gap-2 overflow-visible border-0 bg-transparent p-0 text-ink open:grid sm:right-5 sm:bottom-5 sm:left-auto sm:w-96"
+        className="pointer-events-none fixed top-auto right-4 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] left-4 z-50 m-0 w-auto gap-2 overflow-visible border-0 bg-transparent p-0 text-ink open:grid sm:right-5 lg:bottom-5 sm:left-auto sm:w-96"
       >
         {toasts.map((item) => {
           const Icon = ICONS[item.tone];

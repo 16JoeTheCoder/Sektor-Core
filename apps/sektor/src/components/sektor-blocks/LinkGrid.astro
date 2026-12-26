@@ -1,0 +1,38 @@
+---
+import { records, resolveFactsText, rootAttrs, textHook, type SectionProps } from "../props";
+
+type Props = SectionProps;
+const { section, facts, index, edit } = Astro.props;
+const p = section.props;
+const f = textHook(edit);
+const t = (v: unknown) => resolveFactsText(v, facts);
+const cards = records(p.cards).slice(0, 12).map((c) => ({ kicker: t(c.kicker), title: t(c.title), body: t(c.body), href: t(c.href) }));
+const safe = (href: string) => (/^(\/(?![/\\])|#|https:\/\/)[^\s\\]*$/.test(href) ? href : null);
+const Title = index === 0 ? "h1" : "h2";
+---
+<section {...rootAttrs(section, edit)} class="sb sb-links">
+  <div class="sb-wrap">
+    {(p.eyebrow || p.title) && (
+      <header class="sb-head">
+        {p.eyebrow && <p class="sb-label sb-accent-text" {...f("/eyebrow")}>{t(p.eyebrow)}</p>}
+        {p.title && <Title class="sb-h2 sb-reveal" {...f("/title")}>{t(p.title)}</Title>}
+      </header>
+    )}
+    <ul class="sb-links-grid" role="list">
+      {cards.map((c, i) => {
+        const href = safe(c.href);
+        const Tag = href ? "a" : "div";
+        return (
+          <li class="sb-link-card" style={`--i:${i}`}>
+            <Tag class="sb-link-inner" href={href ?? undefined}>
+              {c.kicker && <span class="sb-label sb-accent-text" {...f(`/cards/${i}/kicker`)}>{c.kicker}</span>}
+              <span class="sb-h3" {...f(`/cards/${i}/title`)}>{c.title}</span>
+              {c.body && <span class="sb-body" {...f(`/cards/${i}/body`)}>{c.body}</span>}
+              {href && <span class="sb-link-arrow" aria-hidden="true">→</span>}
+            </Tag>
+          </li>
+        );
+      })}
+    </ul>
+  </div>
+</section>

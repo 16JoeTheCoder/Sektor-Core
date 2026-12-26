@@ -8,6 +8,8 @@ import { confirmDialog, toast } from "../lib/dialog";
 import { formatBytes, formatDateTime, formatNumber, pageUrl, plural } from "../lib/format";
 import { Link, navigate, useRoute } from "../lib/router";
 import { useApi } from "../lib/use-api";
+import { AgentButton } from "../ui/AgentButton";
+import { MediaLightbox } from "../ui/MediaLightbox";
 import { Badge, Button, CopyButton, cx, Empty, ErrorState, Field, PageHeader, Ring, SearchInput, SkeletonGrid, SlideOver } from "../ui/kit";
 
 const FORMATS = [{ id: "image/png", label: "PNG" }, { id: "image/webp", label: "WebP" }, { id: "image/jpeg", label: "JPEG" }, { id: "image/svg+xml", label: "SVG" }, { id: "image/avif", label: "AVIF" }, { id: "image/gif", label: "GIF" }] as const;
@@ -62,6 +64,7 @@ function FocalPicker({ asset, x, y, disabled, onChange }: { asset: MediaAsset; x
 }
 
 function Inspector({ asset, onClose, onChange, onDelete }: { asset: MediaAsset; onClose: () => void; onChange: (asset: MediaAsset) => void; onDelete: (asset: MediaAsset) => void }) {
+  const [zoom, setZoom] = useState(false);
   const { canEdit } = useAdmin();
   const ids = { alt: useId(), tags: useId() };
   const [focal, setFocal] = useState({ x: asset.focalX, y: asset.focalY });
@@ -86,6 +89,11 @@ function Inspector({ asset, onClose, onChange, onDelete }: { asset: MediaAsset; 
     <SlideOver title={asset.filename} onClose={() => void close()} testId="media-inspector" width="29rem" footer={<><Button variant="danger" icon={Trash2} disabled={!canEdit} onClick={() => void remove()} className="mr-auto">Delete file</Button><Button variant="primary" busy={busy} disabled={!canEdit || !dirty} onClick={() => void save()}>Save details</Button></>}>
       <div className="grid gap-6">
         <section aria-label="Focal point"><FocalPicker asset={asset} x={focal.x} y={focal.y} disabled={!canEdit} onChange={(x, y) => setFocal({ x, y })} /></section>
+        <div className="flex flex-wrap gap-2">
+          <Button size="sm" onClick={() => setZoom(true)} testId="media-open-lightbox">View full size</Button>
+          <AgentButton source="media" label={asset.filename} targetRef={`@media:${asset.id}`} focus={{ kind: "media", recordId: asset.id }} prompt={asset.alt ? undefined : "Write accurate alt text for this image from its file name and where it is used."} />
+        </div>
+        {zoom && <MediaLightbox src={asset.url} alt={asset.alt} caption={asset.filename} onClose={() => setZoom(false)} />}
         <Field label="Alt text" id={ids.alt} error={alt.trim() ? null : "Describe the image for people who can't see it."}><textarea id={ids.alt} className="input min-h-16!" rows={2} maxLength={300} disabled={!canEdit} value={alt} onChange={(event) => setAlt(event.target.value)} /></Field>
         <Field label="Tags" id={ids.tags}>
           <div className="input flex flex-wrap items-center gap-1.5 px-2!">

@@ -2,6 +2,7 @@ import { cf } from "@astrojs/cloudflare/hono";
 import { astro } from "astro/hono";
 import type { MiddlewareHandler } from "hono";
 import { createSektorApp, maintenance, recordTelemetry } from "./server/app";
+import { edgeHtmlCache } from "./server/edge-cache";
 import { CODE_SECTORS_SERVER } from "./sectors/server-registry";
 
 type AppEnv = { Bindings: Env };
@@ -27,6 +28,8 @@ app.use(async (c, next) => {
   }
 });
 
+// Public HTML is served from the edge cache when content_version and locale match (see server/edge-cache.ts).
+app.use(edgeHtmlCache);
 // The adapters type their context structurally against their own Env; the runtime contract is Hono's.
 app.use(cf() as unknown as MiddlewareHandler<AppEnv>);
 app.use(astro() as unknown as MiddlewareHandler<AppEnv>);

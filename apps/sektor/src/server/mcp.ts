@@ -1,18 +1,24 @@
 /** POST /mcp: stateless Streamable HTTP with JSON responses and exactly five tools. */
+import type { TokenScope } from "@sektor/core";
 import type { Hono } from "hono";
 import { z } from "zod";
 import {
   APP_VERSION, checkTheme, estimateTokens, factValueSchema, BRIEF_TOKEN_BUDGET, isPlainObject, keySchema, MCP_TOOLS, mcpInputs, pageToMarkdown, postToMarkdown, resolveSections, resolveSeo, slugSchema,
   type McpToolName,
 } from "@sektor/core";
+import { canDo } from "@sektor/core";
 import { writeAudit } from "./audit";
+import { forgetMemory, listMemory, writeMemory } from "./memory";
+import { searchKnowledge } from "./kb/search";
+import { loadBoard, submitItem } from "../sectors/next-pass/service";
 import { authenticate } from "./auth";
 import { getPost, listPosts, toPost } from "./blog";
 import { createBranch, discardBranch, listBranches, mergeBranch } from "./branches";
 import { siteBrief } from "./dashboard";
 import { loadContext, newId, now, rows } from "./db";
 import { ApiException, defer, errorResponse, notFound, readJson, toApiException, validate, type AppContext, type AppEnv, type Principal } from "./http";
-import { TOOL_DEFINITIONS } from "./mcp-tools";
+import { EXTENDED_PATCH_MODES, extendedPatch, extendedRead } from "./mcp-extended";
+import { getToolDefinitions } from "./mcp-tools";
 import { listMedia } from "./media";
 import { findRecord, getCustomModule, getModule, listModules, listRecords, setModuleConfig } from "./modules";
 import { draftOf, getPage, isInSync, listPages, liveOf, reportFor, rescorePages, toDetail } from "./pages";
@@ -32,7 +38,7 @@ function need(value: string | undefined, name: string): string {
   return value;
 }
 
-async function read(env: Env, args: Args<"cms_read">, origin: string): Promise<ToolReply> {
+async function read(env: Env, args: Args<"cms_read">, origin: string, principal: Principal): Promise<ToolReply> {
   const limit = args.limit ?? 20;
   switch (args.target) {
     case "pages": {
@@ -92,10 +98,20 @@ async function read(env: Env, args: Args<"cms_read">, origin: string): Promise<T
       if (!record) throw notFound("The record");
       return { content: { record } };
     }
+    case "repo_tree":
+    case "repo_file":
+    case "stock":
+      return extendedRead(env, args, principal);
+    case "search": {
+      const decision = canDo(principal, "kb.read");
+      if (!decision.ok) throw new ApiException("FORBIDDEN", decision.reason ?? "Not allowed.");
+      const { hits, mode } = await searchKnowledge(env, principal, { query: need(args.query, "query"), k: Math.min(limit, 20) });
+      return { content: { mode, hits: hits.map(({ tag, title, text, source, author, untrusted }) => ({ tag, title, text, source, author, untrusted })) } };
+    }
   }
 }
 
-async function verify(env: Env, args: Args<"cms_verify">): Promise<ToolReply> {
+export async function verify(env: Env, args: Args<"cms_verify">): Promise<ToolReply> {
   const ctx = await loadContext(env);
   if (args.scope === "theme") {
     const contrast = checkTheme(ctx.theme.tokens);
@@ -116,27 +132,37 @@ async function verify(env: Env, args: Args<"cms_verify">): Promise<ToolReply> {
   return { content: { passed: results.every((page) => page.passed) && contrast.length === 0 && alerts.length === 0, pages: results, contrast, alerts: alerts.map(({ id, title, count }) => ({ id, title, count })) } };
 }
 
-async function memory(env: Env, args: Args<"cms_memory">, author: string): Promise<ToolReply> {
+async function memory(env: Env, args: Args<"cms_memory">, principal: Principal): Promise<ToolReply> {
+  const author = principal.label;
   const limit = args.limit ?? 20;
   switch (args.action) {
     case "query": {
-      const { results } = await env.DB.prepare(`SELECT id, topic, decision, author, created_at AS createdAt FROM sektor_memory_decisions
-        WHERE (?1 = '' OR instr(lower(topic || ' ' || decision), ?1)) AND (?2 IS NULL OR topic = ?2) ORDER BY created_at DESC LIMIT ?3`)
-        .bind((args.query ?? "").trim().toLowerCase(), args.key ?? null, limit).all();
-      return { content: { decisions: results } };
+      // v2.4.0: decisions live in sektor_memory; the reply keeps the old `decisions` shape for existing agents.
+      const notes = (await listMemory(env, principal, { query: args.query?.trim() || undefined, limit: 200 }))
+        .filter((note) => !args.key || note.title === args.key).slice(0, limit);
+      return { content: { decisions: notes.map((note) => ({ id: note.id, topic: note.title, decision: note.body, kind: note.kind, scope: note.scope, author: note.authorId, createdAt: note.createdAt })) } };
     }
-    case "write_decision": {
-      const topic = need(args.key, "key");
-      const decision = validate(z.string().min(1).max(2000), args.value);
-      const id = newId("dec");
-      await env.DB.prepare("INSERT INTO sektor_memory_decisions (id, topic, decision, author, created_at) VALUES (?1, ?2, ?3, ?4, ?5)").bind(id, topic, decision, author, now()).run();
-      return { content: { id, saved: true }, target: `decision:${id}` };
+    case "write_decision":
+    case "remember": {
+      const title = need(args.key, "key").slice(0, 120);
+      const body = validate(z.string().min(1).max(600), args.value);
+      // An outside agent never writes shared memory directly: this lands as a proposal a curator approves.
+      const note = await writeMemory(env, principal, { scope: "org", kind: args.action === "write_decision" ? "decision" : "fact", title, body });
+      return { content: { id: note.id, saved: true, status: note.status, note: note.status === "proposed" ? "Saved as a proposal; a curator approves it in Settings → Memory." : undefined }, target: `memory:${note.id}` };
     }
     case "forget": {
       const id = need(args.id, "id");
-      const result = await env.DB.prepare("DELETE FROM sektor_memory_decisions WHERE id = ?1").bind(id).run();
-      if (!result.meta.changes) throw notFound("The decision");
-      return { content: { forgotten: true }, target: `decision:${id}` };
+      await forgetMemory(env, principal, id);
+      return { content: { forgotten: true }, target: `memory:${id}` };
+    }
+    case "backlog_submit": {
+      const value = isPlainObject(args.value) ? args.value : { body: typeof args.value === "string" ? args.value : "" };
+      const { item, similar } = await submitItem(env, principal, { ...value, title: need(args.key, "key") } as Parameters<typeof submitItem>[2], "external-agent");
+      return { content: { id: item.id, status: item.status, similar }, target: `np:${item.id}` };
+    }
+    case "backlog_list": {
+      const board = await loadBoard(env, principal, { status: args.query?.trim() || undefined });
+      return { content: { items: board.items.slice(0, limit).map(({ id, title, status, kind, severity, votes, targetVersion }) => ({ id, title, status, kind, severity, votes, targetVersion })) } };
     }
     case "update_fact": {
       const key = validate(keySchema, need(args.key, "key"));
@@ -196,15 +222,17 @@ async function callTool(c: AppContext, name: McpToolName, raw: unknown, principa
       return { content: { brief, tokens: estimateTokens(brief), budget: BRIEF_TOKEN_BUDGET } };
     }
     case "cms_read":
-      return read(env, validate(mcpInputs.cms_read, raw), new URL(c.req.url).origin);
+      return read(env, validate(mcpInputs.cms_read, raw), new URL(c.req.url).origin, principal);
     case "cms_patch": {
-      const { result, saved, target } = await cmsPatch(env, validate(mcpInputs.cms_patch, raw), principal.label);
+      const args = validate(mcpInputs.cms_patch, raw);
+      if (EXTENDED_PATCH_MODES.has(args.mode)) return extendedPatch(env, args, principal);
+      const { result, saved, target } = await cmsPatch(env, args, principal.label);
       return { content: { ...result }, saved, target };
     }
     case "cms_verify":
       return verify(env, validate(mcpInputs.cms_verify, raw));
     case "cms_memory":
-      return memory(env, validate(mcpInputs.cms_memory, raw), principal.label);
+      return memory(env, validate(mcpInputs.cms_memory, raw), principal);
   }
 }
 
@@ -215,12 +243,22 @@ const failure = (c: AppContext, id: Id, code: number, message: string, status: 2
 
 const toolCallSchema = z.object({ name: z.string(), arguments: z.record(z.string(), z.unknown()).optional() });
 
-async function handleToolCall(c: AppContext, id: Id, params: unknown, principal: Principal): Promise<Response> {
+/** Personal "Connect your own AI" tokens (backlog:write without mcp:tools:sektor) reach only these calls. */
+function narrowAllowed(name: string, args: Record<string, unknown>, principal: Principal): boolean {
+  const has = (scope: TokenScope) => principal.kind !== "token" || principal.scopes.includes(scope);
+  if (name === "site_brief") return true;
+  if (name === "cms_read") return args.target === "search" && has("kb:read");
+  if (name === "cms_memory") return (args.action === "backlog_submit" || args.action === "backlog_list") && has("backlog:write");
+  return false;
+}
+
+async function handleToolCall(c: AppContext, id: Id, params: unknown, principal: Principal, narrow = false): Promise<Response> {
   const call = toolCallSchema.safeParse(params);
   if (!call.success) return failure(c, id, -32602, "tools/call needs a tool name and an arguments object.");
   const name = MCP_TOOLS.find((tool) => tool === call.data.name);
   if (!name) return failure(c, id, -32602, `Unknown tool. Available: ${MCP_TOOLS.join(", ")}.`);
   const args = call.data.arguments ?? {};
+  if (narrow && !narrowAllowed(name, args, principal)) return result(c, id, { content: [{ type: "text", text: JSON.stringify({ error: { code: "FORBIDDEN", message: "Personal tokens can read the brief, search, and file or list Next Pass items." } }) }], isError: true });
   const started = Date.now();
   let answer: ToolReply = { content: {} };
   let status = 200;
@@ -241,9 +279,17 @@ async function handleToolCall(c: AppContext, id: Id, params: unknown, principal:
 
 async function handle(c: AppContext): Promise<Response> {
   let principal: Principal;
+  let narrow = false;
   try {
-    principal = await authenticate(c, "mcp:tools:sektor");
-    if (principal.role === "viewer") throw new ApiException("FORBIDDEN", "Viewers cannot use the agent tools.");
+    principal = await authenticate(c, "mcp:tools:sektor").catch(async (error: unknown) => {
+      if (toApiException(error).code !== "FORBIDDEN") throw error;
+      // Only personal tokens get the narrow path; site tokens (e.g. admin:write) still need mcp:tools:sektor.
+      const personal = await authenticate(c, "backlog:write").catch(() => authenticate(c, "kb:read")).catch(() => null);
+      if (!personal || personal.kind !== "token" || !personal.ownerUserId) throw error;
+      narrow = true;
+      return personal;
+    });
+    if (principal.role === "viewer" && !narrow) throw new ApiException("FORBIDDEN", "Viewers cannot use the agent tools.");
   } catch (error) {
     const problem = toApiException(error);
     if (problem.status === 401) c.header("WWW-Authenticate", 'Bearer realm="sektor"');
@@ -278,9 +324,9 @@ async function handle(c: AppContext): Promise<Response> {
     case "ping":
       return result(c, id, {});
     case "tools/list":
-      return result(c, id, { tools: TOOL_DEFINITIONS });
+      return result(c, id, { tools: getToolDefinitions() });
     case "tools/call":
-      return handleToolCall(c, id, params, principal);
+      return handleToolCall(c, id, params, principal, narrow);
     default:
       return failure(c, id, -32601, "Method not found");
   }

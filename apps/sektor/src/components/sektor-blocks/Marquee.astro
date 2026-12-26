@@ -1,0 +1,12 @@
+---
+import { resolveFactsText, rootAttrs, type SectionProps } from "../props";
+
+type Props = SectionProps;
+const { section, facts, edit } = Astro.props;
+const words = resolveFactsText(section.props.words, facts).split(/\s*[·|•]\s*/).filter(Boolean).slice(0, 12);
+const row = [...words, ...words];
+---
+<section {...rootAttrs(section, edit)} class="sb sb-marquee" aria-label={words.join(", ")}>
+  <div class="sb-marquee-row sb-marquee-a" aria-hidden="true">{row.map((w, i) => <span class:list={["sb-marquee-word", i % 2 && "sb-marquee-solid"]}>{w}</span>)}</div>
+  <div class="sb-marquee-row sb-marquee-b" aria-hidden="true">{row.slice().reverse().map((w, i) => <span class:list={["sb-marquee-word", !(i % 2) && "sb-marquee-solid"]}>{w}</span>)}</div>
+</section>

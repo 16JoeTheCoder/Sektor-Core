@@ -15,6 +15,7 @@ import { api, errorMessage } from "../lib/api";
 import { toast } from "../lib/dialog";
 import { navigate } from "../lib/router";
 import { Badge, Button, CopyButton, cx, SlideOver } from "../ui/kit";
+import { UpgradeGuide } from "./UpgradeGuide";
 
 interface StepRow {
   id: string;
@@ -29,7 +30,7 @@ const STEPS: StepRow[] = [
   { id: "verify", title: "Health verify", detail: "Confirm deployment status or provide manual upgrade receipt." },
 ];
 
-function stepState(stepIndex: number, status: UpgradeJobStep | null): "wait" | "run" | "done" | "warn" | "fail" {
+function stepState(stepIndex: number, status: UpgradeJobStep | null, failedStep?: string): "wait" | "run" | "done" | "warn" | "fail" {
   if (!status) return "wait";
   switch (status) {
     case "backing_up":
@@ -42,8 +43,10 @@ function stepState(stepIndex: number, status: UpgradeJobStep | null): "wait" | "
       return "done";
     case "manual_required":
       return stepIndex < 2 ? "done" : stepIndex === 2 ? "warn" : "wait";
-    case "failed":
-      return stepIndex === 0 ? "fail" : "wait";
+    case "failed": {
+      const at = Math.max(0, STEPS.findIndex((step) => step.id === (failedStep ?? "dispatch")));
+      return stepIndex < at ? "done" : stepIndex === at ? "fail" : "wait";
+    }
     default:
       return "wait";
   }
@@ -191,7 +194,7 @@ export function UpgradeDrawer({
         {/* 4-Step Live Tracker */}
         <ol className="grid gap-2.5" aria-label="Upgrade progress" aria-live="polite">
           {STEPS.map((step, index) => {
-            const state = stepState(index, job?.status ?? null);
+            const state = stepState(index, job?.status ?? null, job?.failedStep);
             return (
               <li
                 key={step.id}
@@ -329,6 +332,10 @@ export function UpgradeDrawer({
             <p className="font-semibold text-bad">Upgrade failed</p>
             <p className="mt-1 text-soft">{job.message}</p>
           </div>
+        )}
+
+        {(!job || job.status === "failed" || job.status === "manual_required") && (
+          <UpgradeGuide targetVersion={targetVersion} open={job?.status === "failed" || job?.status === "manual_required"} />
         )}
       </div>
     </SlideOver>

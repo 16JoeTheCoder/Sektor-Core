@@ -1,6 +1,6 @@
 {
   "name": "@sektor/core",
-  "version": "2.1.0",
+  "version": "2.4.0",
   "type": "module",
   "description": "Pure-TypeScript engine behind Sektor: contracts, schema validation, JSON Patch, APCA, launch policy, media parsing, noise filtering, branch merge.",
   "license": "MIT OR Apache-2.0",

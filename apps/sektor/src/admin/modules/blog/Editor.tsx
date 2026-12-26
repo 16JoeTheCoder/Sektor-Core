@@ -1,5 +1,5 @@
 import { evaluatePost, type BlogInput, type BlogPost, type PolicyReport } from "@sektor/core";
-import { ArrowLeft, Bold, Code, Heading2, ImagePlus, Italic, Link2, List, ListOrdered, Quote, Rocket, Save, X, type LucideIcon } from "lucide-react";
+import { ArrowLeft, Bold, Code, Eye, Heading2, ImagePlus, Italic, Link2, List, ListOrdered, Maximize, Quote, Rocket, Save, X, type LucideIcon } from "lucide-react";
 import { useCallback, useDeferredValue, useEffect, useId, useMemo, useRef, useState } from "react";
 import { renderMarkdown } from "../../../components/markdown";
 import { MediaPicker } from "../../fields/MediaPicker";
@@ -9,6 +9,7 @@ import { toast } from "../../lib/dialog";
 import { formatNumber, slugify } from "../../lib/format";
 import { Link, navigate, useUnsavedGuard } from "../../lib/router";
 import { useApi } from "../../lib/use-api";
+import { AgentButton } from "../../ui/AgentButton";
 import { Badge, Button, CharBar, CheckList, cx, ErrorState, Field, IconButton, Modal, Ring, Segmented, Skeleton, StatusBadge } from "../../ui/kit";
 
 const toInput = (post: BlogPost): BlogInput => ({ slug: post.slug, title: post.title, excerpt: post.excerpt, body: post.body, cover: post.cover, tags: post.tags, author: post.author, seo: post.seo });
@@ -26,7 +27,9 @@ export default function Editor({ slug }: { slug: string }) {
   const [base, setBase] = useState<BlogPost | null>(null);
   const [draft, setDraft] = useState<BlogInput | null>(null);
   const [tagText, setTagText] = useState("");
-  const [side, setSide] = useState<"preview" | "details">("preview");
+  const [side, setSide] = useState<"preview" | "details">("details");
+  const [zen, setZen] = useState(false);
+  const [previewOpen, setPreviewOpen] = useState(false);
   const [pane, setPane] = useState<"write" | "preview" | "details">("write");
   const [picking, setPicking] = useState<"cover" | "body" | null>(null);
   const [busy, setBusy] = useState<"save" | "publish" | null>(null);
@@ -78,7 +81,12 @@ export default function Editor({ slug }: { slug: string }) {
   const shortcut = useRef(save);
   shortcut.current = save;
   useEffect(() => {
-    const onKey = (event: KeyboardEvent) => { if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "s") { event.preventDefault(); void shortcut.current(); } };
+    const onKey = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "s") { event.preventDefault(); void shortcut.current(); }
+      // Zen Mode: Cmd/Ctrl+Shift+Z, Escape leaves it.
+      if ((event.metaKey || event.ctrlKey) && event.shiftKey && event.key.toLowerCase() === "z") { event.preventDefault(); setZen((on) => !on); }
+      if (event.key === "Escape") setZen(false);
+    };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
@@ -113,8 +121,14 @@ export default function Editor({ slug }: { slug: string }) {
   const view = pane === "write" ? side : pane;
 
   return (
-    <div data-testid="blog-editor" className="flex h-[calc(100dvh-3.5rem)] flex-col">
-      <header className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line bg-side px-3 py-2 sm:px-4">
+    <div data-testid="blog-editor" data-zen={zen || undefined} className={cx("flex flex-col", zen ? "fixed inset-0 z-40 bg-card" : "h-[calc(100dvh-3.5rem)]")}>
+      {zen && (
+        <div className="flex items-center gap-3 px-5 py-2 text-xs text-dim" data-testid="zen-bar">
+          <span>Zen Mode</span><span className="num">{formatNumber(words)} words</span>{dirty && <Badge tone="warn">Unsaved</Badge>}
+          <button type="button" className="chip ml-auto" onClick={() => setZen(false)}>Exit <kbd className="num">Esc</kbd></button>
+        </div>
+      )}
+      <header className={cx(zen && "hidden", "flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line bg-side px-3 py-2 sm:px-4")}>
         <Link href="/admin/blog" className="icon-btn" aria-label="Back to posts" title="Back to posts"><ArrowLeft size={18} aria-hidden /></Link>
         <div className="min-w-0 flex-1 basis-28"><h1 className="truncate font-display text-base leading-5 font-semibold tracking-tight">{draft.title || "Untitled"}</h1><p className="num truncate text-xs text-dim">/blog/{draft.slug}</p></div>
         <span className="hidden sm:block">{dirty ? <Badge tone="warn">Unsaved</Badge> : <StatusBadge status={base.status} />}</span>
@@ -124,20 +138,23 @@ export default function Editor({ slug }: { slug: string }) {
           <Button testId="save-draft" variant={live ? "primary" : "plain"} icon={Save} busy={busy === "save"} disabled={!canEdit || !dirty || busy !== null || !draft.title.trim()} onClick={() => void save()}>{live ? "Update post" : "Save draft"}</Button>
           {!live && <Button testId="publish" variant="primary" icon={Rocket} busy={busy === "publish"} disabled={!canEdit || busy !== null || !draft.title.trim() || !draft.body.trim()} onClick={() => void publish(false)}>Publish<span className="hidden sm:inline -ml-1"> post</span></Button>}
         </div>
+        <Button icon={Eye} onClick={() => setPreviewOpen(true)} testId="blog-preview">Preview</Button>
+        <IconButton label="Zen Mode (Ctrl+Shift+Z)" icon={Maximize} onClick={() => setZen(true)} testId="zen-toggle" />
+        <AgentButton source="blog" label={draft.title || slug} targetRef={`@blog:${slug}`} focus={{ kind: "blog", slug }} className="max-sm:hidden" />
         <div className="w-full lg:hidden"><Segmented label="Editor view" value={pane} onChange={setPane} options={[{ value: "write", label: "Write" }, { value: "preview", label: "Preview" }, { value: "details", label: "Search and details" }]} /></div>
       </header>
-      <div className="grid min-h-0 flex-1 lg:grid-cols-2">
-        <section aria-label="Write" className={cx("min-h-0 min-w-0 flex-col border-line bg-card lg:flex lg:border-r", pane === "write" ? "flex" : "hidden")}>
-          <div className="border-b border-line px-5 pt-4 pb-3"><input aria-label="Post title" data-testid="field-/title" className="w-full bg-transparent font-display text-2xl font-semibold tracking-[-0.03em] outline-none placeholder:text-dim" placeholder="Post title" maxLength={160} disabled={!canEdit} value={draft.title} onChange={(event) => change({ title: event.target.value })} /></div>
-          <div role="toolbar" aria-label="Formatting" className="flex flex-wrap items-center gap-0.5 border-b border-line px-3 py-1.5">
+      <div className={cx("grid min-h-0 flex-1", zen ? "" : "lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]")}>
+        <section aria-label="Write" className={cx("min-h-0 min-w-0 flex-col border-line bg-card lg:flex", !zen && "lg:border-r", pane === "write" || zen ? "flex" : "hidden", zen && "mx-auto w-full max-w-3xl")}>
+          <div className={cx("border-b border-line px-5 pt-4 pb-3", zen && "border-0 pt-10")}><input aria-label="Post title" data-testid="field-/title" className="w-full bg-transparent font-display text-2xl font-semibold tracking-[-0.03em] outline-none placeholder:text-dim" placeholder="Post title" maxLength={160} disabled={!canEdit} value={draft.title} onChange={(event) => change({ title: event.target.value })} /></div>
+          <div role="toolbar" aria-label="Formatting" className={cx(zen && "hidden", "flex flex-wrap items-center gap-0.5 border-b border-line px-3 py-1.5")}>
             {TOOLS.map((tool) => <IconButton key={tool.label} label={tool.label} icon={tool.icon} disabled={!canEdit} onClick={() => applyTool(tool)} />)}
             <IconButton label="Insert image" icon={ImagePlus} disabled={!canEdit} onClick={() => setPicking("body")} />
             <span className="num ml-auto pr-2 text-xs text-dim">{formatNumber(words)} words</span>
           </div>
-          <textarea ref={area} data-testid="field-/body" aria-label="Post body in Markdown" disabled={!canEdit} value={draft.body} onChange={(event) => change({ body: event.target.value })} placeholder="Write in Markdown" spellCheck className="min-h-0 flex-1 resize-none overscroll-contain bg-transparent px-5 py-5 font-mono text-[0.875rem] leading-7 text-ink outline-none placeholder:text-dim focus-visible:shadow-[inset_2px_0_0_#3b82f6]" />
+          <textarea ref={area} data-testid="field-/body" aria-label="Post body in Markdown" disabled={!canEdit} value={draft.body} onChange={(event) => change({ body: event.target.value })} placeholder="Write in Markdown" spellCheck className={cx("min-h-0 flex-1 resize-none overscroll-contain bg-transparent px-5 py-5 text-ink outline-none placeholder:text-dim focus-visible:shadow-[inset_2px_0_0_var(--adm-accent)]", zen ? "font-sans text-[1.0625rem] leading-8" : "font-mono text-[0.875rem] leading-7")} />
         </section>
-        <section aria-label="Preview and details" className={cx("min-h-0 min-w-0 flex-col lg:flex", pane === "write" ? "hidden" : "flex")}>
-          <div className="hidden border-b border-line px-4 py-2 lg:block"><Segmented label="Right pane" value={side} onChange={(next) => { setSide(next); if (pane !== "write") setPane(next); }} options={[{ value: "preview", label: "Preview" }, { value: "details", label: "Search and details" }]} /></div>
+        <section aria-label="SEO inspector and preview" className={cx("min-h-0 min-w-0 flex-col", zen ? "hidden" : "lg:flex", pane === "write" ? "hidden" : "flex")}>
+          <div className="hidden border-b border-line px-4 py-2 lg:block"><Segmented label="Right pane" value={side} onChange={(next) => { setSide(next); if (pane !== "write") setPane(next); }} options={[{ value: "details", label: "SEO inspector" }, { value: "preview", label: "Live preview" }]} /></div>
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-5 sm:p-8">
             {view === "preview" ? (
               <article className="mx-auto max-w-2xl">
@@ -148,7 +165,7 @@ export default function Editor({ slug }: { slug: string }) {
               </article>
             ) : (
               <div className="mx-auto grid max-w-2xl gap-6">
-                <section aria-label="Search result preview" className="well p-5"><p className="num truncate text-xs text-soft">{location.host}/blog/{draft.slug}</p><p className="mt-1.5 line-clamp-1 text-xl leading-7 text-[#9ac7ff]">{searchTitle || "Untitled"}</p><p className="mt-1 line-clamp-2 text-sm text-soft">{searchText || "No description yet."}</p></section>
+                <section aria-label="Search result preview" className="well p-5"><p className="num truncate text-xs text-soft">{location.host}/blog/{draft.slug}</p><p className="mt-1.5 line-clamp-1 text-xl leading-7 text-accent">{searchTitle || "Untitled"}</p><p className="mt-1 line-clamp-2 text-sm text-soft">{searchText || "No description yet."}</p></section>
                 <Field label="Search title" id={ids.seoTitle}><input id={ids.seoTitle} data-testid="field-/seo/title" className="input" maxLength={200} disabled={!canEdit} value={draft.seo.title} onChange={(event) => change({ seo: { ...draft.seo, title: event.target.value } })} /><CharBar label="Search title" length={searchTitle.length} min={30} max={60} /></Field>
                 <Field label="Search description" id={ids.seoDescription}><textarea id={ids.seoDescription} data-testid="field-/seo/description" className="input" rows={3} maxLength={400} disabled={!canEdit} value={draft.seo.description} onChange={(event) => change({ seo: { ...draft.seo, description: event.target.value } })} /><CharBar label="Search description" length={searchText.length} min={70} max={160} /></Field>
                 <div className="grid gap-1.5"><p className="label">Cover</p>
@@ -166,6 +183,16 @@ export default function Editor({ slug }: { slug: string }) {
           </div>
         </section>
       </div>
+      {previewOpen && (
+        <Modal title="Preview" description={`/blog/${draft.slug}`} onClose={() => setPreviewOpen(false)} width="52rem" testId="blog-preview-modal">
+          <article className="mx-auto max-w-2xl">
+            {draft.cover?.url && <img src={draft.cover.url} alt={draft.cover.alt} className="checker mb-6 aspect-2/1 w-full rounded-[var(--adm-r-lg)] border border-line object-cover" />}
+            <p className="font-display text-3xl leading-[1.1] font-semibold tracking-[-0.03em] text-balance">{draft.title || "Untitled"}</p>
+            {draft.excerpt && <p className="mt-3 text-lg leading-7 text-soft">{draft.excerpt}</p>}
+            <div className="prose mt-6" dangerouslySetInnerHTML={{ __html: html || "<p>Nothing written yet.</p>" }} />
+          </article>
+        </Modal>
+      )}
       {picking && <MediaPicker onClose={() => setPicking(null)} onPick={(media) => {
         if (picking === "cover") change({ cover: media });
         else { const at = area.current?.selectionStart ?? draft.body.length; const text = `![${media.alt.replace(/[[\]]/g, "")}](${media.url})`; replaceRange(at, at, text, at + text.length, at + text.length); }

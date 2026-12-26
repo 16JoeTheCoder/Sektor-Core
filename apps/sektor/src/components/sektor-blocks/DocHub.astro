@@ -1,0 +1,48 @@
+---
+/** Documentation hub: sticky chapter index, readable prose, copyable code blocks. Zero framework JS (one inline copy helper). */
+import { renderMarkdown } from "../markdown";
+import { records, resolveFactsText, rootAttrs, textHook, type SectionProps } from "../props";
+
+type Props = SectionProps;
+const { section, facts, index, edit } = Astro.props;
+const p = section.props;
+const f = textHook(edit);
+const t = (v: unknown) => resolveFactsText(v, facts);
+const slugify = (value: string, i: number) => value.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 48) || `chapter-${i + 1}`;
+const chapters = records(p.chapters).slice(0, 16).map((c, i) => ({ id: slugify(t(c.id) || t(c.title), i), title: t(c.title), body: t(c.body) }));
+const Title = index === 0 ? "h1" : "h2";
+---
+<section {...rootAttrs(section, edit)} class="sb sb-docs">
+  <div class="sb-wrap sb-docs-grid">
+    <nav class="sb-docs-nav" aria-label="Documentation chapters">
+      <p class="sb-label">Contents</p>
+      <ol>
+        {chapters.map((c, i) => <li><a href={`#${c.id}`}><span aria-hidden="true">{String(i + 1).padStart(2, "0")}</span>{c.title}</a></li>)}
+      </ol>
+      {p.agentNote && <div class="sb-docs-agents sb-prose" data-md={edit ? "/agentNote" : undefined} set:html={renderMarkdown(t(p.agentNote), 3)} />}
+    </nav>
+    <article class="sb-docs-body">
+      {p.title && <Title class="sb-h2" {...f("/title")}>{t(p.title)}</Title>}
+      {p.intro && <p class="sb-lede" {...f("/intro")}>{t(p.intro)}</p>}
+      {chapters.map((c, i) => (
+        <section id={c.id} class="sb-docs-chapter" aria-labelledby={`${c.id}-h`}>
+          <h2 id={`${c.id}-h`} class="sb-docs-h" {...f(`/chapters/${i}/title`)}><span class="sb-label" aria-hidden="true">{String(i + 1).padStart(2, "0")}</span>{c.title}</h2>
+          <div class="sb-prose" data-md={edit ? `/chapters/${i}/body` : undefined} data-md-level="3" set:html={renderMarkdown(c.body, 3)} />
+        </section>
+      ))}
+    </article>
+  </div>
+  <script is:inline>
+    (function () {
+      document.querySelectorAll(".sb-docs pre").forEach(function (pre) {
+        if (pre.querySelector(".sb-copy") || !navigator.clipboard) return;
+        var b = document.createElement("button");
+        b.type = "button"; b.className = "sb-copy"; b.textContent = "Copy";
+        b.addEventListener("click", function () {
+          navigator.clipboard.writeText(pre.innerText.replace(/\nCopy(ied)?$/, "")).then(function () { b.textContent = "Copied"; setTimeout(function () { b.textContent = "Copy"; }, 1500); });
+        });
+        pre.appendChild(b);
+      });
+    })();
+  </script>
+</section>

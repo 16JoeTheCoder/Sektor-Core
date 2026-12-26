@@ -1,4 +1,4 @@
-import type { AuthUser, InstalledSectorState, ModuleManifest, SectorCatalogItem } from "@sektor/core";
+import type { AuthUser, InstalledSectorState, ModuleManifest, OperatorLaunchContext, SectorCatalogItem, SiteI18nConfig } from "@sektor/core";
 import { createContext, useContext } from "react";
 
 export interface SiteBrand {
@@ -24,6 +24,11 @@ export interface AdminContextValue {
   openPalette: () => void;
   /** Screens that need the full width fold the sidebar while they are open. */
   setFocusMode: (on: boolean) => void;
+  /** Opens the Operator drawer (Cmd/Ctrl+J), optionally aimed at one page, section, record, SKU, image or file. */
+  openOperator: (launch?: OperatorLaunchContext) => void;
+  /** Site languages; one locale means the locale pill stays hidden. */
+  i18n: SiteI18nConfig;
+  reloadI18n: () => void;
 }
 
 export const AdminContext = createContext<AdminContextValue | null>(null);

@@ -6,6 +6,9 @@ import {
 } from "./contracts";
 import { parseColor } from "./apca";
 import { deepEqual, escapePointer, getPointer, hasPointer, isPlainObject, parsePointer, PatchError } from "./patch";
+import { isLocalized } from "./i18n";
+import { sanitizeBlockTree } from "./blocks";
+import { BLOCK_TREE_SECTION, I18N_KEY } from "./contracts";
 
 /**
  * "structure" means the value cannot be stored safely (wrong type, unsafe link, unknown section).
@@ -39,6 +42,13 @@ function checkValue(field: FieldDef, value: unknown, path: string, out: FieldIss
   const name = field.label;
   if (value === undefined) {
     if (field.required) add("content", `${name} is required.`);
+    return;
+  }
+  if ((field.type === "text" || field.type === "textarea" || field.type === "markdown") && isLocalized(value)) {
+    // Each translation obeys the same rules; the default locale decides "required".
+    const entries = Object.entries(value[I18N_KEY]);
+    if (entries.length === 0 && field.required) add("content", `${name} is required.`);
+    for (const [code, text] of entries) checkValue({ ...field, label: `${name} (${code})`, required: false }, text, `${path}/${escapePointer(I18N_KEY)}/${code}`, out);
     return;
   }
   switch (field.type) {
@@ -138,7 +148,14 @@ export function inspectSections(sections: SectionInstance[], schemas: SectionSch
     const schema = byType.get(section.type);
     const path = `/sections/${i}`;
     if (!schema) return [{ path: `${path}/type`, message: `"${section.type}" is not a declared section type.`, level: "structure" }];
-    const issues = inspectFields(schema.fields, section.props, `${path}/props`);
+    let issues: FieldIssue[];
+    if (section.type === BLOCK_TREE_SECTION) {
+      // Tier B: the tree is checked by the block sanitizer, every other prop by its field definition.
+      const { tree, ...rest } = section.props;
+      issues = inspectFields(schema.fields.filter((field) => field.key !== "tree"), rest, `${path}/props`);
+      const checked = sanitizeBlockTree(tree);
+      if (!checked.ok) issues.push(...checked.issues.map((issue) => ({ path: `${path}/props/tree${issue.path}`, message: issue.message, level: "structure" as const })));
+    } else issues = inspectFields(schema.fields, section.props, `${path}/props`);
     if (allowed && !allowed.includes(section.type)) {
       issues.push({ path: `${path}/type`, message: `${schema.label} is not allowed on this page.`, level: "structure" });
     }

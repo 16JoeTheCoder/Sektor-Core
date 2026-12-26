@@ -1,6 +1,6 @@
 {
   "name": "@sektor/cli",
-  "version": "2.1.0",
+  "version": "2.4.0",
   "type": "module",
   "description": "Sektor command line: validate, sync, ingest media, doctor and scaffold modules.",
   "license": "MIT OR Apache-2.0",

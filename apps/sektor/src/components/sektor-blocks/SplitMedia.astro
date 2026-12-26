@@ -1,0 +1,24 @@
+---
+import Picture from "../Picture.astro";
+import { renderMarkdown } from "../markdown";
+import { link, media, resolveFactsText, rootAttrs, textHook, type SectionProps } from "../props";
+
+type Props = SectionProps;
+const { section, facts, index, edit } = Astro.props;
+const p = section.props;
+const f = textHook(edit);
+const t = (v: unknown) => resolveFactsText(v, facts);
+const image = media(p.image);
+const cta = link(p.cta, facts);
+const Title = index === 0 ? "h1" : "h2";
+---
+<section {...rootAttrs(section, edit)} class:list={["sb", "sb-split", p.reverse === true && "sb-split-reverse"]}>
+  <div class="sb-wrap sb-split-grid">
+    <div class="sb-split-text">
+      {p.title && <Title class="sb-h2" {...f("/title")}>{t(p.title)}</Title>}
+      {p.body && <div class="sb-prose" data-md={edit ? "/body" : undefined} set:html={renderMarkdown(t(p.body), 3)} />}
+      {cta && <a class="sb-btn" href={cta.href}><span {...f("/cta/label")}>{cta.label}</span></a>}
+    </div>
+    <figure class="sb-split-media">{image ? <Picture image={image} sizes="(min-width: 960px) 50vw, 100vw" /> : <div class="sb-split-empty" aria-hidden="true"></div>}</figure>
+  </div>
+</section>

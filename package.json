@@ -1,6 +1,6 @@
 {
   "name": "sektor",
-  "version": "2.1.0",
+  "version": "2.4.0",
   "private": true,
   "type": "module",
   "description": "Private standalone Sektor starter template synced with 16JoeTheCoder/Sektor.",

@@ -1,0 +1,25 @@
+---
+import { records, resolveFactsText, rootAttrs, str, textHook, type SectionProps } from "../props";
+
+type Props = SectionProps;
+const { section, facts, index, edit } = Astro.props;
+const p = section.props;
+const f = textHook(edit);
+const t = (v: unknown) => resolveFactsText(v, facts);
+const stats = records(p.stats).map((s) => ({ value: t(s.value), unit: t(s.unit), label: t(s.label) }));
+const tone = ["bone", "accent"].includes(str(p.tone)) ? str(p.tone) : "dark";
+const Title = index === 0 ? "h1" : "h2";
+---
+<section {...rootAttrs(section, edit)} class:list={["sb", "sb-stats", `sb-stats-${tone}`]}>
+  <div class="sb-wrap">
+    {p.title && <Title class="sb-h2 sb-stats-title" {...f("/title")}>{t(p.title)}</Title>}
+    <dl class="sb-stats-row" style={`--n:${Math.max(1, stats.length)}`}>
+      {stats.map((s, i) => (
+        <div class="sb-stat" style={`--i:${i}`}>
+          <dt class="sb-label" {...f(`/stats/${i}/label`)}>{s.label}</dt>
+          <dd><span class:list={["sb-num", /^\d{1,4}$/.test(s.value) && !edit && "sb-count"]} style={/^\d{1,4}$/.test(s.value) && !edit ? `--to:${s.value}` : undefined} {...f(`/stats/${i}/value`)}>{s.value}</span>{s.unit && <Fragment>{" "}<span class="sb-unit" {...f(`/stats/${i}/unit`)}>{s.unit}</span></Fragment>}</dd>
+        </div>
+      ))}
+    </dl>
+  </div>
+</section>

@@ -1,0 +1,18 @@
+---
+/** Tier B: an agent-composed layout. The tree is re-sanitized at render time, so stored data can never inject markup. */
+import { sanitizeBlockTree } from "@sektor/core";
+import { resolveFactsText, rootAttrs, textHook, type SectionProps } from "../props";
+import BlockNode from "./BlockNode.astro";
+
+type Props = SectionProps;
+const { section, facts, edit } = Astro.props;
+const p = section.props;
+const f = textHook(edit);
+const result = sanitizeBlockTree(p.tree);
+---
+<section {...rootAttrs(section, edit)} class="sb sb-tree">
+  <div class="sb-wrap">
+    {p.label && <p class="sb-label" {...f("/label")}>{resolveFactsText(p.label, facts)}</p>}
+    {result.ok ? <BlockNode node={result.tree} /> : edit && <p class="sb-tree-error">This block tree was rejected: {result.issues[0]?.message}</p>}
+  </div>
+</section>

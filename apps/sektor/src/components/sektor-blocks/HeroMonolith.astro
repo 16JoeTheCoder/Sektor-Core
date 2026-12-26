@@ -1,0 +1,37 @@
+---
+import ridge from "./art/ridge.svg?url";
+import { hex, link, records, resolveFactsText, rootAttrs, textHook, type SectionProps } from "../props";
+
+type Props = SectionProps;
+const { section, facts, index, edit } = Astro.props;
+const p = section.props;
+const f = textHook(edit);
+const t = (v: unknown) => resolveFactsText(v, facts);
+const metrics = records(p.metrics).slice(0, 4).map((m) => ({ value: t(m.value), unit: t(m.unit), label: t(m.label) }));
+const trigger = link(p.trigger, facts);
+const beam = hex(p.beamColor, "#E83B1F");
+const Title = index === 0 ? "h1" : "h2";
+---
+<section {...rootAttrs(section, edit)} class="sb sb-monolith" style={`--beam:${beam}`}>
+  <img class="sb-monolith-ridge" src={ridge} alt="" aria-hidden="true" width="1600" height="720" decoding="async" fetchpriority="high" />
+  <div class="sb-monolith-beam" aria-hidden="true"><span></span></div>
+  <div class="sb-wrap sb-monolith-head">
+    {p.eyebrow && <p class="sb-label sb-monolith-eyebrow" {...f("/eyebrow")}>{t(p.eyebrow)}</p>}
+    <Title class="sb-monolith-title">
+      <span class="sb-monolith-line" {...f("/headline")}>{t(p.headline)}</span>
+      {p.headlineSecond && <span class="sb-monolith-line sb-monolith-line-2" {...f("/headlineSecond")}>{t(p.headlineSecond)}</span>}
+    </Title>
+    {p.subtitle && <p class="sb-monolith-sub" {...f("/subtitle")}>{t(p.subtitle)}</p>}
+  </div>
+  {metrics.length > 0 && (
+    <dl class="sb-monolith-stats">
+      {metrics.map((m, i) => (
+        <div class:list={["sb-monolith-stat", `sb-monolith-stat-${i}`]}>
+          <dt class="sb-label" {...f(`/metrics/${i}/label`)}>{m.label}</dt>
+          <dd><span class="sb-num" {...f(`/metrics/${i}/value`)}>{m.value}</span>{m.unit && <Fragment>{" "}<span class="sb-unit" {...f(`/metrics/${i}/unit`)}>{m.unit}</span></Fragment>}</dd>
+        </div>
+      ))}
+    </dl>
+  )}
+  {trigger && <a class="sb-monolith-trigger sb-label" href={trigger.href}><span {...f("/trigger/label")}>{trigger.label}</span></a>}
+</section>

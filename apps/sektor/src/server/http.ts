@@ -3,13 +3,16 @@ import type { Context } from "hono";
 import type { z } from "zod";
 import {
   assertSafeValue, isPlainObject, PatchError, zodIssues,
-  type ApiError, type ApiFail, type AuthUser, type ErrorCode, type Role, type RouteKey, type RouteRes, type TokenScope,
+  type ApiError, type ApiFail, type AuthUser, type ErrorCode, type Role, type RouteKey, type RouteRes, type TokenScope, type UserCap,
 } from "@sektor/core";
 
-/** Who is acting. Tokens act as editors; user and token management needs an owner session. */
+/**
+ * Who is acting. Site tokens act as editors; personal tokens (v2.4.0) act as the user who made them, limited to their
+ * scopes. `actor: "agent"` marks in-process Operator calls so the policy never lets an agent inherit human-only powers.
+ */
 export type Principal =
-  | { kind: "user"; id: string; role: Role; label: string; user: AuthUser }
-  | { kind: "token"; id: string; role: "editor"; label: string; scopes: TokenScope[] };
+  | { kind: "user"; id: string; role: Role; label: string; user: AuthUser; caps: UserCap[]; actor?: "human" | "agent"; tainted?: boolean }
+  | { kind: "token"; id: string; role: Role; label: string; scopes: TokenScope[]; caps: UserCap[]; ownerUserId: string | null; actor?: "human" | "agent"; tainted?: boolean };
 
 export interface AuditNote { action: string; target: string; keys?: unknown }
 export type AppEnv = { Bindings: Env; Variables: { principal: Principal; audit: AuditNote | undefined } };

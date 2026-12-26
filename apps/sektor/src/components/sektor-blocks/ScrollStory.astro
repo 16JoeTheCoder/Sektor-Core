@@ -1,0 +1,37 @@
+---
+/** Pinned scrollytelling: the stage stays put while each step scrolls past and lights its plate. */
+import { records, resolveFactsText, rootAttrs, textHook, type SectionProps } from "../props";
+import IsoCore from "./art/IsoCore.astro";
+
+type Props = SectionProps;
+const { section, facts, index, edit } = Astro.props;
+const p = section.props;
+const f = textHook(edit);
+const t = (v: unknown) => resolveFactsText(v, facts);
+const steps = records(p.steps).slice(0, 6).map((s) => ({ label: t(s.label), title: t(s.title), body: t(s.body) }));
+const scope = steps.map((_, i) => `--st${i}`).join(", ");
+const Title = index === 0 ? "h1" : "h2";
+---
+<section {...rootAttrs(section, edit)} class="sb sb-story" style={`timeline-scope:${scope}`}>
+  <div class="sb-wrap">
+    <header class="sb-head">
+      {p.eyebrow && <p class="sb-label sb-accent-text" {...f("/eyebrow")}>{t(p.eyebrow)}</p>}
+      {p.title && <Title class="sb-h2 sb-reveal" {...f("/title")}>{t(p.title)}</Title>}
+      {p.intro && <p class="sb-lede" {...f("/intro")}>{t(p.intro)}</p>}
+    </header>
+    <div class="sb-story-body">
+      <div class="sb-story-stage">
+        <IsoCore class="sb-story-core" labels={steps.map((s) => s.label)} cubes={12} timeline="--st" title={`${t(p.title)}: ${steps.map((s) => s.label).join(", ")}`} />
+      </div>
+      <ol class="sb-story-steps">
+        {steps.map((s, i) => (
+          <li class="sb-story-step" style={`view-timeline-name:--st${i}`}>
+            <p class="sb-label sb-accent-text"><span class="sb-story-no">{String(i + 1).padStart(2, "0")}</span> {s.label && <span {...f(`/steps/${i}/label`)}>{s.label}</span>}</p>
+            <h3 class="sb-h3 sb-story-title" {...f(`/steps/${i}/title`)}>{s.title}</h3>
+            <p class="sb-body" {...f(`/steps/${i}/body`)}>{s.body}</p>
+          </li>
+        ))}
+      </ol>
+    </div>
+  </div>
+</section>

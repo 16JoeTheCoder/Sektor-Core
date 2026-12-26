@@ -115,7 +115,7 @@ await withWorker(async ({ base }) => {
     assert.equal(r.data.ok, true);
     assert.equal(r.data.db, "ok");
     assert.equal(r.data.pbkdf2Iters, 25000);
-    assert.equal(r.data.version, "2.1.0");
+    assert.equal(r.data.version, "2.4.0");
   });
 
   await check("GET / -> 200 renders starter home copy and 0 KB admin/React JS", async () => {
@@ -181,24 +181,21 @@ await withWorker(async ({ base }) => {
     assert.match(html, /data-f="\/headline"/);
   });
 
-  await check("GET /api/sectors/registry -> 200 with all 6 Sectors", async () => {
+  await check("GET /api/sectors/registry -> 200 with all 19 Sectors", async () => {
     const r = await call("GET", "/api/sectors/registry");
     assert.equal(r.status, 200, r.text.slice(0, 400));
-    assert.equal(r.data.sectors.length, 6);
-    assert.deepEqual(
-      r.data.sectors.map((sector) => sector.slug).sort(),
-      ["dealer-locator", "faq-builder", "lead-forms", "product-catalogue", "seo-pack", "testimonials"],
-    );
+    assert.equal(r.data.sectors.length, 19);
+    const slugs = r.data.sectors.map((sector) => sector.slug);
+    for (const slug of ["dealer-locator", "faq-builder", "lead-forms", "product-catalogue", "seo-pack", "testimonials", "next-pass"]) assert.ok(slugs.includes(slug), slug);
   });
 
   await check("GET /api/versions/status -> 200 resolves upstream 16JoeTheCoder/Sektor manifest", async () => {
     const r = await call("GET", "/api/versions/status?force=1");
     assert.equal(r.status, 200, r.text.slice(0, 400));
-    assert.equal(r.data.currentVersion, "2.1.0");
-    assert.equal(r.data.latestVersion, "2.1.0");
-    assert.ok(Array.isArray(r.data.releases) && r.data.releases.some((entry) => entry.tag === "v2.1.0"));
-    const notes = (r.data.latestRelease?.notes ?? []).join(" ");
-    assert.match(notes, /Stackable Sectors|Auto-Updater/i, "release notes did not come from the upstream manifest");
+    assert.equal(r.data.currentVersion, "2.4.0");
+    assert.match(r.data.latestVersion, /^2\.(?:[4-9]|\d{2,})\.\d+/, `latest ${r.data.latestVersion}`);
+    assert.ok(Array.isArray(r.data.releases) && r.data.releases.some((entry) => entry.tag === "v2.4.0"));
+    assert.ok((r.data.latestRelease?.notes ?? []).length > 0, "release notes did not come from the upstream manifest");
   });
 
   console.log(`\nStarter smoke passed: ${passed} checks.`);

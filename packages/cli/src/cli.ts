@@ -23,15 +23,25 @@ export const HELP = `sektor: command line for a Sektor site
   sektor upgrade [--to <ver>] [--url <site> --token <token>] [--skip-backup]
                                                 Trigger a core upgrade or print safe local steps
   sektor init-module <slug> [--url --token]     Write a starter module, or create it on a site
+  sektor repo map [--dir <path>] [--json]       Compact repo map (< 600 tokens) from the local checkout
+  sektor repo map --url <site> --token <token>  The site's repo map through the guarded repo API (repo:read)
+  sektor stock export --url <site> --token <token> [--out <file.csv>]
+                                                Download the Stock Manager table as CSV
 
 The token needs the admin:write scope. SEKTOR_URL and SEKTOR_TOKEN work in place of the flags.`;
 
 export class CliError extends Error {}
 
+/** fetch() with `redirect: "manual"`: a 3xx is refused so a token never follows a redirect to another host. */
+export function noRedirect(response: Response): Response {
+  if (response.status >= 300 && response.status < 400) throw new CliError(`The site answered ${response.status} (redirect to ${response.headers.get("location") ?? "?"}). Use the final https URL.`);
+  return response;
+}
+
 export interface Args { positional: string[]; flags: Map<string, string> }
 
 const SWITCHES = new Set(["push", "pull", "help", "version", "force", "purge", "skip-backup", "json"]);
-const VALUE_FLAGS = new Set(["url", "token", "file", "manifest-out", "to", "trigger", "out"]);
+const VALUE_FLAGS = new Set(["url", "token", "file", "manifest-out", "to", "trigger", "out", "dir"]);
 
 export function parseArgs(argv: string[]): Args {
   const positional: string[] = [];
@@ -105,7 +115,12 @@ export function siteUrl(args: Args): string {
   return url.origin;
 }
 
-export interface Client { origin: string; request<T>(method: string, path: string, body?: RequestInit["body"], headers?: Record<string, string>): Promise<T> }
+export interface Client {
+  origin: string;
+  request<T>(method: string, path: string, body?: RequestInit["body"], headers?: Record<string, string>): Promise<T>;
+  /** Non-JSON responses (CSV exports). Throws on non-2xx. */
+  text(path: string): Promise<string>;
+}
 
 export function createClient(args: Args): Client {
   const origin = siteUrl(args);
@@ -116,13 +131,21 @@ export function createClient(args: Args): Client {
   return {
     origin,
     async request<T>(method: string, path: string, body?: RequestInit["body"], headers: Record<string, string> = {}): Promise<T> {
-      const response = await fetch(origin + path, { method, body, headers: { Authorization: `Bearer ${token}`, ...headers }, redirect: "error" }).catch((error: unknown) => {
+      const response = await fetch(origin + path, { method, body, headers: { Authorization: `Bearer ${token}`, ...headers }, redirect: "manual" }).then(noRedirect).catch((error: unknown) => {
         throw new CliError(`Could not reach ${origin}: ${error instanceof Error ? (error.cause instanceof Error ? error.cause.message : error.message) : String(error)}`);
       });
       const reply = (await response.json().catch(() => null)) as ApiResponse<T> | null;
       if (!reply) throw new CliError(`${origin}${path} answered ${response.status} without JSON. Is this a Sektor site?`);
       if (!reply.ok) throw new CliError(`${reply.error.code}: ${reply.error.message}`);
       return reply.data;
+    },
+    async text(path: string): Promise<string> {
+      const response = await fetch(origin + path, { headers: { Authorization: `Bearer ${token}` }, redirect: "manual" }).then(noRedirect).catch((error: unknown) => {
+        throw new CliError(`Could not reach ${origin}: ${error instanceof Error ? error.message : String(error)}`);
+      });
+      const body = await response.text();
+      if (!response.ok) throw new CliError(`${origin}${path} answered ${response.status}: ${body.slice(0, 200)}`);
+      return body;
     },
   };
 }

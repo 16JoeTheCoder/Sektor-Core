@@ -1,4 +1,4 @@
-import type { AuthUser, Role } from "@sektor/core";
+import { USER_CAPS, type AuthUser, type Role, type UserCap } from "@sektor/core";
 import { KeyRound, Trash2, UserPlus } from "lucide-react";
 import { useId, useState, type FormEvent } from "react";
 import { api, errorMessage } from "../../lib/api";
@@ -7,6 +7,8 @@ import { confirmDialog, toast } from "../../lib/dialog";
 import { plural, timeAgo } from "../../lib/format";
 import { useApi } from "../../lib/use-api";
 import { Badge, Button, Empty, ErrorState, Field, IconButton, Modal, Skeleton } from "../../ui/kit";
+
+const CAP_LABEL: Record<UserCap, string> = { "backlog.review": "Reviews Next Pass", "code.maintain": "Maintains code", "memory.curate": "Curates memory" };
 
 const ROLES: { value: Role; label: string; detail: string }[] = [
   { value: "owner", label: "Owner", detail: "Full control, including users and tokens" }, { value: "editor", label: "Editor", detail: "Edits content, media and agents" }, { value: "viewer", label: "Viewer", detail: "Can look, can't change anything" },
@@ -74,6 +76,17 @@ export default function Users() {
             <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-raised font-semibold text-ink" aria-hidden>{user.name.slice(0, 1).toUpperCase()}</span>
             <div className="min-w-0 flex-1 basis-40"><p className="truncate font-medium">{user.name}{user.id === me.id && <span className="ml-2 text-xs font-normal text-dim">You</span>}</p><p className="truncate text-xs text-soft">{user.email}</p></div>
             <span className="flex justify-end sm:w-20 sm:justify-start"><Badge tone={user.role === "owner" ? "info" : "plain"}>{ROLES.find((role) => role.value === user.role)?.label}</Badge></span>
+            {user.role !== "owner" && (
+              <span className="flex flex-wrap gap-1 max-sm:pl-13" data-testid="user-caps">
+                {USER_CAPS.map((cap) => {
+                  const on = user.caps?.includes(cap) ?? false;
+                  return <button key={cap} type="button" className="chip tap text-2xs" aria-pressed={on} onClick={() => void (async () => {
+                    const next = on ? (user.caps ?? []).filter((c) => c !== cap) : [...(user.caps ?? []), cap];
+                    try { await api("PUT /api/settings/users/:id/caps", { params: { id: user.id }, body: { caps: next } }); users.set((list) => list?.map((u) => (u.id === user.id ? { ...u, caps: next } : u))); } catch (error) { toast(errorMessage(error), "warn"); }
+                  })()}>{CAP_LABEL[cap]}</button>;
+                })}
+              </span>
+            )}
             <p className="flex-1 text-xs max-sm:pl-13 sm:w-40 sm:flex-none text-soft">{user.lastLoginAt ? `Signed in ${timeAgo(user.lastLoginAt).toLowerCase()}` : "Never signed in"}</p>
             <div className="-mr-2 ml-auto flex"><IconButton label={`Reset password for ${user.name}`} icon={KeyRound} onClick={() => setResetting(user)} /><IconButton label={`Remove ${user.name}`} icon={Trash2} disabled={user.id === me.id || (user.role === "owner" && owners === 1)} onClick={() => void remove(user)} /></div>
           </li>

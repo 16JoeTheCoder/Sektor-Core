@@ -1,0 +1,43 @@
+---
+import blueprint from "./art/blueprint.svg?url";
+import { link, list, records, resolveFactsText, rootAttrs, str, textHook, type SectionProps } from "../props";
+
+type Props = SectionProps;
+const { section, facts, edit } = Astro.props;
+const p = section.props;
+const f = textHook(edit);
+const t = (v: unknown) => resolveFactsText(v, facts);
+const rows = records(p.rows).map((row) => records(row.cells).map((cell) => ({
+  word: t(cell.word), label: t(cell.label), span: Math.min(6, Math.max(1, Math.round(Number(cell.span) || 1))), tone: ["accent", "void"].includes(str(cell.tone)) ? str(cell.tone) : "bone",
+})));
+const copy = list(p.copy).map(t).filter(Boolean);
+const cta = link(p.cta, facts);
+let order = 0;
+---
+<section {...rootAttrs(section, edit)} class="sb sb-brutal">
+  <div class="sb-wrap">
+    <div class="sb-brutal-rows">
+      {rows.map((cells, r) => (
+        <div class="sb-brutal-row">
+          {cells.map((cell, c) => (
+            <div class:list={["sb-brutal-cell", `sb-tone-${cell.tone}`, cell.word && "sb-brutal-has-word"]} style={`--span:${cell.span};--i:${order++}`}>
+              {cell.label && <span class="sb-label sb-brutal-label" {...f(`/rows/${r}/cells/${c}/label`)}>{cell.label}</span>}
+              {cell.word && <span class="sb-brutal-word" {...f(`/rows/${r}/cells/${c}/word`)}>{cell.word}</span>}
+            </div>
+          ))}
+        </div>
+      ))}
+    </div>
+    <div class:list={["sb-brutal-foot", p.schematic === "none" && "sb-brutal-foot-plain"]}>
+      {p.schematic !== "none" && (
+        <figure class="sb-brutal-schematic">
+          <img src={blueprint} alt="Schematic: one Worker serves the Hono API and MCP, Astro pages, D1, KV, R2 and the repo API" width="1200" height="560" loading="lazy" decoding="async" />
+        </figure>
+      )}
+      <div class="sb-brutal-copy">
+        {copy.map((text, i) => <p {...f(`/copy/${i}`)}>{text}</p>)}
+        {cta && <a class="sb-btn sb-btn-accent" href={cta.href}><span {...f("/cta/label")}>{cta.label}</span>{" "}<span aria-hidden="true">[↗]</span></a>}
+      </div>
+    </div>
+  </div>
+</section>

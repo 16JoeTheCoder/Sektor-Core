@@ -56,7 +56,7 @@ const MODULES: Record<(typeof BUILT_IN_MODULES)[number], { label: string; icon: 
   media: { label: "Media", icon: "Image", group: "content" },
   blog: { label: "Blog", icon: "Newspaper", group: "content" },
   settings: { label: "Settings", icon: "Settings", group: "system" },
-  agents: { label: "Agents", icon: "Bot", group: "system" },
+  agents: { label: "Agent", icon: "Sparkles", group: "system" },
 };
 
 /** Small deterministic generator, so the sample series looks the same on every new site. */

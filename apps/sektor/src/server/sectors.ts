@@ -2,16 +2,19 @@
 import type { Hono, MiddlewareHandler } from "hono";
 import bundledRegistry from "../../../../registry/sectors.json";
 import {
+  applyTemplateFields, applyTemplateSchema, canonicalSectorPayload, customSectorCreateSchema, PRODUCT_TEMPLATES, removedFieldKeys, sectorSchemaUpdateSchema, validateFields,
+  type CustomSectorCreated, type FieldDef,
   APP_VERSION, isSectorCompatible, sectorInstallInputSchema, sectorPatchInputSchema, sectorRegistryDocumentSchema,
   validateSectorManifest, validateWebhookUrl, verifySectorSha256,
   type InstalledSectorState, type ModuleRecord, type PublicSectorData, type SectorCatalogItem,
   type SectorManifest, type SectorRegistryDocument, type SectorTier,
+  compareSemver,
 } from "@sektor/core";
 import { audited } from "./audit";
 import { requireAuth } from "./auth";
 import { ensureReady } from "./bootstrap";
 import { bumpVersion, newId, now, parse, rows } from "./db";
-import { ApiException, notFound, readBody, reply, type AppEnv } from "./http";
+import { ApiException, notFound, readBody, readJson, reply, validate, type AppEnv } from "./http";
 import { toRecord } from "./modules";
 
 interface SektorEnvExt {
@@ -59,6 +62,17 @@ function parsedBundledRegistry(): SectorRegistryDocument {
   return parsed.data;
 }
 
+/** A remote registry may lag this build: keep the newer manifest per slug and every bundled-only Sector. */
+function mergeRegistry(remote: SectorRegistryDocument, bundled: SectorRegistryDocument): SectorRegistryDocument {
+  const bySlug = new Map(bundled.sectors.map((s) => [s.slug, s]));
+  for (const s of remote.sectors) {
+    const local = bySlug.get(s.slug);
+    if (!local || compareSemver(s.version, local.version) > 0) bySlug.set(s.slug, s);
+  }
+  const order = [...bundled.sectors.map((s) => s.slug), ...remote.sectors.map((s) => s.slug).filter((slug) => !bundled.sectors.some((b) => b.slug === slug))];
+  return { ...bundled, sectors: order.map((slug) => bySlug.get(slug)!) };
+}
+
 /** Loads the Sector registry from SEKTOR_REGISTRY_URL (KV-cached 15m) with instant bundled fallback. */
 export async function loadSectorRegistry(env: Env): Promise<{ source: "remote" | "bundled"; doc: SectorRegistryDocument }> {
   const fallback = parsedBundledRegistry();
@@ -68,7 +82,7 @@ export async function loadSectorRegistry(env: Env): Promise<{ source: "remote" |
   if (cached) {
     try {
       const parsed = sectorRegistryDocumentSchema.safeParse(JSON.parse(cached));
-      if (parsed.success) return { source: "remote", doc: parsed.data };
+      if (parsed.success) return { source: "remote", doc: mergeRegistry(parsed.data, fallback) };
     } catch {
       // Fall through to live fetch
     }
@@ -84,7 +98,7 @@ export async function loadSectorRegistry(env: Env): Promise<{ source: "remote" |
     const parsed = sectorRegistryDocumentSchema.safeParse(json);
     if (!parsed.success) return { source: "bundled", doc: fallback };
     await env.KV.put(REGISTRY_CACHE_KEY, JSON.stringify(parsed.data), { expirationTtl: REGISTRY_TTL_SECONDS }).catch(() => {});
-    return { source: "remote", doc: parsed.data };
+    return { source: "remote", doc: mergeRegistry(parsed.data, fallback) };
   } catch {
     return { source: "bundled", doc: fallback };
   }
@@ -110,6 +124,8 @@ export async function getInstalledSector(env: Env, slug: string): Promise<Instal
 
 /** Explicitly deletes the previous content_version L0 brief cache entry in KV (bumpVersion also rotates the key). */
 export async function invalidateBriefCache(env: Env): Promise<void> {
+  // Sector state also drives the edge redirect rule cache.
+  await env.KV.delete("sektor:redirects:v1").catch(() => {});
   try {
     const row = await env.DB.prepare("SELECT CAST(value AS INTEGER) AS version FROM sektor_meta WHERE key = 'content_version'")
       .first<{ version: number }>();
@@ -283,6 +299,8 @@ export function registerSectors(app: Hono<AppEnv>, codeSectorSlugs: ReadonlySet<
       ...(existing?.config ?? {}),
       ...(body.config ?? {}),
     };
+    // A schema the user customised (template or field editor) survives reinstalls and registry updates.
+    if (existing?.config.schemaCustomized === true) manifest.fields = existing.manifest.fields;
     assertSectorConfigSafe(slug, mergedConfig);
 
     const pinned = body.pinned ?? existing?.pinned ?? true;
@@ -393,4 +411,112 @@ export function registerSectors(app: Hono<AppEnv>, codeSectorSlugs: ReadonlySet<
     c.set("audit", { action: purge ? "sector.purge" : "sector.uninstall", target: `sector:${slug}` });
     return reply(c, "DELETE /api/sectors/install/:slug", { slug, uninstalled: true, purged: purge });
   });
+}
+
+/* ---------------------------- v2.2: templates, field editor, custom Sectors ---------------------------- */
+
+async function writeSectorSchema(env: Env, state: InstalledSectorState, fields: FieldDef[], config: Record<string, unknown>): Promise<void> {
+  const manifest = { ...state.manifest, fields };
+  const at = now();
+  await env.DB.batch([
+    env.DB.prepare("UPDATE sektor_sector_installs SET manifest = ?2, config = ?3, updated_at = ?4 WHERE slug = ?1").bind(state.slug, JSON.stringify(manifest), JSON.stringify(config), at),
+    env.DB.prepare("UPDATE sektor_modules SET fields = ?2, config = ?3, updated_at = ?4 WHERE slug = ?1").bind(state.slug, JSON.stringify(fields), JSON.stringify(config), at),
+    bumpVersion(env),
+  ]);
+  await invalidateBriefCache(env);
+}
+
+async function editableRuntimeSector(env: Env, slug: string): Promise<InstalledSectorState> {
+  const state = await getInstalledSector(env, slug);
+  if (!state || state.archived) throw notFound(`Installed sector "${slug}"`);
+  if (state.tier !== "runtime") throw new ApiException("BAD_REQUEST", "Code Sectors define their own schema; only runtime Sectors take templates and custom fields.");
+  return state;
+}
+
+export async function createCustomSector(env: Env, input: unknown, author: string, codeSectorSlugs: ReadonlySet<string>): Promise<CustomSectorCreated> {
+    const started = Date.now();
+    const body = validate(customSectorCreateSchema, input);
+    const [{ doc }, existing, module] = await Promise.all([
+      loadSectorRegistry(env),
+      getInstalledSector(env, body.slug),
+      env.DB.prepare("SELECT slug FROM sektor_modules WHERE slug = ?1").bind(body.slug).first(),
+    ]);
+    if (doc.sectors.some((entry) => entry.slug === body.slug) || codeSectorSlugs.has(body.slug)) throw new ApiException("CONFLICT", `"${body.slug}" is a registry Sector; install it from the store instead.`);
+    if (existing || module) throw new ApiException("CONFLICT", `A Sector or module called "${body.slug}" already exists.`);
+    const draft: Omit<SectorManifest, "sha256"> & { sha256: string } = {
+      slug: body.slug, name: body.name, tagline: (body.description || `${body.name} records`).slice(0, 140), description: body.description || `Custom Sector created on ${now().slice(0, 10)}.`,
+      version: "1.0.0", sektorCompat: `>=${APP_VERSION} <3.0.0`, sha256: "0".repeat(64), tier: "runtime", category: "operations", icon: body.icon,
+      author: author.slice(0, 80) || "Site owner", license: "MIT OR Apache-2.0", verified: false, featured: false, viewMode: "table",
+      publicApi: body.publicApi, fields: body.fields, defaultConfig: { schemaCustomized: true, custom: true },
+      features: ["Created on the fly with no redeploy"], changelog: [{ version: "1.0.0", date: now().slice(0, 10), notes: ["Created in the admin or by an agent."] }],
+      previewScreens: [{ id: "admin-table", label: "Admin Table", caption: "Records table generated from the custom fields." }],
+      d1Footprint: "Shared sektor_module_records", permissions: ["records:read", "records:write"], tags: ["custom"],
+    };
+    const validated = validateSectorManifest({ ...draft, sha256: await sha256Text(canonicalSectorPayload(draft)) });
+    if (!validated.ok) throw new ApiException("VALIDATION", validated.issues[0]?.message ?? "Invalid Sector definition.", validated.issues);
+    const manifest = validated.manifest;
+    const seed = (body.seed ?? []).map((data, index) => {
+      const issues = validateFields(body.fields, data).filter((issue) => !/not a declared field/.test(issue.message));
+      if (issues.some((issue) => !/required|at least/.test(issue.message))) throw new ApiException("VALIDATION", `Seed record ${index + 1}: ${issues[0]?.message}`, issues);
+      return data;
+    });
+    const at = now();
+    const config = JSON.stringify(manifest.defaultConfig);
+    await env.DB.batch([
+      env.DB.prepare(`INSERT INTO sektor_modules (slug, id, label, icon, grp, enabled, sort_order, built_in, fields, config, updated_at)
+        VALUES (?1, ?2, ?3, ?4, 'custom', 1, (SELECT COALESCE(MAX(sort_order), 0) + 10 FROM sektor_modules), 0, ?5, ?6, ?7)`).bind(body.slug, newId("mod"), body.name, body.icon, JSON.stringify(body.fields), config, at),
+      env.DB.prepare(`INSERT INTO sektor_sector_installs (slug, version, tier, enabled, pinned, archived, manifest, config, installed_at, updated_at)
+        VALUES (?1, '1.0.0', 'runtime', 1, 1, 0, ?2, ?3, ?4, ?4)`).bind(body.slug, JSON.stringify(manifest), config, at),
+      ...(seed.length ? [env.DB.prepare(`INSERT INTO sektor_module_records (id, module_slug, data, rev, status, updated_at)
+        SELECT 'rec_' || lower(hex(randomblob(10))), ?1, value, 1, 'published', ?2 FROM json_each(?3)`).bind(body.slug, at, JSON.stringify(seed))] : []),
+      bumpVersion(env),
+    ]);
+    await invalidateBriefCache(env);
+    const state = await getInstalledSector(env, body.slug);
+    if (!state) throw new ApiException("INTERNAL", "The new Sector could not be read back.");
+    return { slug: body.slug, seeded: seed.length, ms: Date.now() - started, state };
+}
+
+
+export function registerSectorExtensions(app: Hono<AppEnv>, codeSectorSlugs: ReadonlySet<string>): void {
+  app.get("/api/sectors/templates", (c) => reply(c, "GET /api/sectors/templates", Object.values(PRODUCT_TEMPLATES)));
+
+  app.post("/api/sectors/custom", async (c) => {
+    const created = await createCustomSector(c.env, await readJson(c.req.raw, 512 * 1024), c.get("principal").label, codeSectorSlugs);
+    c.set("audit", { action: "sector.custom", target: `sector:${created.slug}`, keys: { seed: created.seeded } });
+    return reply(c, "POST /api/sectors/custom", created, 201);
+  });
+
+  app.post("/api/sectors/:slug/apply-template", async (c) => {
+    const body = await readBody(c, applyTemplateSchema, 4096);
+    const state = await editableRuntimeSector(c.env, c.req.param("slug"));
+    const fields = applyTemplateFields(state.manifest.fields, body.templateId, body.strategy);
+    const config = { ...state.config, template: body.templateId, schemaCustomized: true };
+    await writeSectorSchema(c.env, state, fields, config);
+    if (body.seedSamples) {
+      const samples = PRODUCT_TEMPLATES[body.templateId].sampleRecords;
+      await c.env.DB.prepare(`INSERT INTO sektor_module_records (id, module_slug, data, rev, status, updated_at)
+        SELECT 'rec_' || lower(hex(randomblob(10))), ?1, value, 1, 'published', ?2 FROM json_each(?3)`).bind(state.slug, now(), JSON.stringify(samples)).run();
+    }
+    c.set("audit", { action: "sector.template", target: `sector:${state.slug}`, keys: body });
+    return reply(c, "POST /api/sectors/:slug/apply-template", (await getInstalledSector(c.env, state.slug))!);
+  });
+
+  app.put("/api/sectors/:slug/schema", async (c) => {
+    const body = await readBody(c, sectorSchemaUpdateSchema, 128 * 1024);
+    const state = await editableRuntimeSector(c.env, c.req.param("slug"));
+    const keys = body.fields.map((field) => field.key);
+    if (new Set(keys).size !== keys.length) throw new ApiException("VALIDATION", "Field keys must be unique.");
+    const config = { ...state.config, schemaCustomized: true };
+    await writeSectorSchema(c.env, state, body.fields, config);
+    c.set("audit", { action: "sector.schema", target: `sector:${state.slug}`, keys: { fields: keys, removed: removedFieldKeys(state.manifest.fields, body.fields) } });
+    return reply(c, "PUT /api/sectors/:slug/schema", (await getInstalledSector(c.env, state.slug))!);
+  });
+}
+
+async function sha256Text(text: string): Promise<string> {
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)));
+  let hex = "";
+  for (const byte of digest) hex += byte.toString(16).padStart(2, "0");
+  return hex;
 }

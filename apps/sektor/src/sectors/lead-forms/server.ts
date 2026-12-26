@@ -8,7 +8,9 @@ import {
   APP_VERSION, defineCodeSectorServer, leadFormStatusUpdateSchema, leadFormSubmitSchema, validateWebhookUrl,
   type LeadFormSubmission,
 } from "@sektor/core";
-import type { AppEnv } from "../../server/http";
+import { emitEvent } from "../../server/events";
+import { defer, type AppEnv } from "../../server/http";
+import { safeFetch } from "../../server/net";
 import type { CodeSectorServerHelpers } from "../../server/sectors";
 
 export { validateWebhookUrl };
@@ -92,16 +94,14 @@ export const leadFormsCodeSector = defineCodeSectorServer<Hono<AppEnv>, CodeSect
         const validation = validateWebhookUrl(webhookUrl);
         if (validation.ok) {
           try {
-            const response = await fetch(webhookUrl, {
+            const response = await safeFetch(webhookUrl, {
               method: "POST",
               headers: {
                 "Content-Type": "application/json",
                 "User-Agent": `Sektor-LeadForms/${APP_VERSION}`,
               },
               body: JSON.stringify({ id, createdAt, sector: "lead-forms", ...data }),
-              signal: AbortSignal.timeout(5000),
-              redirect: "error",
-            });
+            }, 5000, "Webhook URL");
             webhookDelivered = response.ok;
           } catch {
             webhookDelivered = false;
@@ -109,6 +109,7 @@ export const leadFormsCodeSector = defineCodeSectorServer<Hono<AppEnv>, CodeSect
         }
       }
 
+      defer(c, emitEvent(c.env, "lead.created", { id, name: data.name, email: data.email, company: data.company, subject: data.subject, sourcePath: data.sourcePath }));
       const submission: LeadFormSubmission = {
         id,
         status: "new",

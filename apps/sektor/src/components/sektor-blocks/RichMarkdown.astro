@@ -1,0 +1,16 @@
+---
+import { renderMarkdown } from "../markdown";
+import { resolveFactsText, rootAttrs, textHook, type SectionProps } from "../props";
+
+type Props = SectionProps;
+const { section, facts, index, edit } = Astro.props;
+const p = section.props;
+const f = textHook(edit);
+const Title = index === 0 ? "h1" : "h2";
+---
+<section {...rootAttrs(section, edit)} class:list={["sb", "sb-rich", p.width === "wide" ? "sb-rich-wide" : "sb-rich-narrow"]}>
+  <div class="sb-wrap">
+    {p.title && <Title class="sb-h2" {...f("/title")}>{resolveFactsText(p.title, facts)}</Title>}
+    <div class="sb-prose" data-md={edit ? "/body" : undefined} data-md-level="2" set:html={renderMarkdown(resolveFactsText(p.body, facts), 2)} />
+  </div>
+</section>

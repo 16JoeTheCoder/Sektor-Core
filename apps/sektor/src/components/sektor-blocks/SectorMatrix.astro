@@ -1,0 +1,31 @@
+---
+import bundled from "../../../../../registry/sectors.json";
+import { resolveFactsText, rootAttrs, textHook, type SectionProps } from "../props";
+
+type Props = SectionProps;
+const { section, facts, index, edit } = Astro.props;
+const p = section.props;
+const f = textHook(edit);
+const t = (v: unknown) => resolveFactsText(v, facts);
+const sectors = (bundled.sectors as { slug: string; name: string; tier: string; tagline: string }[]).map((s) => ({ slug: s.slug, name: s.name, code: s.tier === "code", tagline: s.tagline }));
+const Title = index === 0 ? "h1" : "h2";
+---
+<section {...rootAttrs(section, edit)} class="sb sb-matrix">
+  <div class="sb-wrap sb-matrix-layout">
+    <header class="sb-head sb-matrix-head">
+      {p.eyebrow && <p class="sb-label sb-accent-text" {...f("/eyebrow")}>{t(p.eyebrow)}</p>}
+      {p.title && <Title class="sb-h2" {...f("/title")}>{t(p.title)}</Title>}
+      {p.intro && <p class="sb-lede" {...f("/intro")}>{t(p.intro)}</p>}
+      {p.proofValue && <p class="sb-matrix-proof"><span class="sb-num" {...f("/proofValue")}>{t(p.proofValue)}</span>{" "}<span class="sb-label" {...f("/proofLabel")}>{t(p.proofLabel)}</span></p>}
+      <p class="sb-matrix-legend sb-label"><span class="sb-dot sb-dot-code"></span>Code Sector{" "}<span class="sb-dot"></span>Runtime Sector</p>
+    </header>
+    <ol class="sb-matrix-grid" role="list">
+      {sectors.map((s, i) => (
+        <li class:list={["sb-matrix-cell", s.code && "sb-matrix-code"]} style={`--i:${i}`} title={s.tagline}>
+          <span class="sb-label sb-matrix-no">{String(i + 1).padStart(2, "0")}</span>
+          <span class="sb-matrix-name">{s.name}</span>
+        </li>
+      ))}
+    </ol>
+  </div>
+</section>

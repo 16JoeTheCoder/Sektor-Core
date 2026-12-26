@@ -1,0 +1,37 @@
+---
+/**
+ * Renders one sanitized Tier B node and its children. Text is always escaped (no set:html); only http(s) and
+ * site-relative links are rendered as links; images need an https or site-relative source.
+ */
+import type { BlockNode as Node } from "@sektor/core";
+import Self from "./BlockNode.astro";
+
+interface Props { node: Node; depth?: number }
+const { node, depth = 0 } = Astro.props;
+const safeHref = (href: string | undefined) => (href && !/[\u0000-\u0020\u007f\\]/.test(href) && (/^\/(?!\/)/.test(href) || /^https:\/\//.test(href)) ? href : null);
+const children = (node.children ?? []).slice(0, 24);
+const Heading = `h${Math.min(4, Math.max(2, node.level ?? 2))}` as "h2" | "h3" | "h4";
+const style = node.type === "grid" ? `--cols:${Math.min(6, Math.max(1, node.columns ?? 2))}` : undefined;
+const href = safeHref(node.href);
+const src = node.type === "image" ? safeHref(node.src) : null;
+const cls = ["sb-node", `sb-node-${node.type}`, node.gap && `sb-gap-${node.gap}`, node.align && `sb-align-${node.align}`, node.tone && `sb-tone-${node.tone}`, node.size && `sb-size-${node.size}`];
+---
+{node.type === "stack" || node.type === "grid" || node.type === "card" ? (
+  <div class:list={cls} style={style}>{children.map((child) => <Self node={child} depth={depth + 1} />)}</div>
+) : node.type === "heading" ? (
+  <Heading class:list={cls}>{node.text}</Heading>
+) : node.type === "text" ? (
+  <p class:list={cls}>{node.text}</p>
+) : node.type === "badge" ? (
+  <span class:list={cls}>{node.text}</span>
+) : node.type === "metric" ? (
+  <div class:list={cls}><span class="sb-num">{node.value}</span>{" "}<span class="sb-label">{node.text}</span></div>
+) : node.type === "button" ? (
+  href ? <a class:list={[...cls, "sb-btn"]} href={href}>{node.text}</a> : <span class:list={[...cls, "sb-btn"]}>{node.text}</span>
+) : node.type === "image" ? (
+  src ? <img class:list={cls} src={src} alt={node.text ?? ""} width={node.width} height={node.height} loading="lazy" decoding="async" /> : null
+) : node.type === "divider" ? (
+  <hr class:list={cls} />
+) : node.type === "spacer" ? (
+  <div class:list={cls} aria-hidden="true"></div>
+) : null}

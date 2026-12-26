@@ -1,0 +1,38 @@
+---
+import Actions from "../Actions.astro";
+import { records, resolveFactsText, rootAttrs, textHook, type SectionProps } from "../props";
+import IsoCore from "./art/IsoCore.astro";
+
+type Props = SectionProps;
+const { section, facts, index, edit } = Astro.props;
+const p = section.props;
+const f = textHook(edit);
+const t = (v: unknown) => resolveFactsText(v, facts);
+const metrics = records(p.metrics).slice(0, 4).map((m) => ({ value: t(m.value), unit: t(m.unit), label: t(m.label) }));
+const Title = index === 0 ? "h1" : "h2";
+---
+<section {...rootAttrs(section, edit)} class="sb sb-hero">
+  <div class="sb-hero-grid" aria-hidden="true"></div>
+  <div class="sb-wrap sb-hero-layout">
+    <div class="sb-hero-copy">
+      {p.eyebrow && <p class="sb-label sb-hero-eyebrow"><span class="sb-pulse"></span><span {...f("/eyebrow")}>{t(p.eyebrow)}</span></p>}
+      <Title class="sb-hero-title">
+        <span class="sb-hero-line" {...f("/headline")}>{t(p.headline)}</span>
+        {p.headlineSecond && <span class="sb-hero-line sb-hero-line-2" {...f("/headlineSecond")}>{t(p.headlineSecond)}</span>}
+      </Title>
+      {p.subtitle && <p class="sb-lede sb-hero-sub" {...f("/subtitle")}>{t(p.subtitle)}</p>}
+      <Actions primary={p.primaryCta} secondary={p.secondaryCta} primaryPath="/primaryCta" secondaryPath="/secondaryCta" facts={facts} edit={edit} />
+    </div>
+    <div class="sb-hero-art"><IsoCore class="sb-hero-core" /></div>
+  </div>
+  {metrics.length > 0 && (
+    <dl class="sb-wrap sb-hero-stats">
+      {metrics.map((m, i) => (
+        <div class="sb-hero-stat">
+          <dt class="sb-label" {...f(`/metrics/${i}/label`)}>{m.label}</dt>
+          <dd><span class="sb-num" {...f(`/metrics/${i}/value`)}>{m.value}</span>{m.unit && <Fragment>{" "}<span class="sb-unit" {...f(`/metrics/${i}/unit`)}>{m.unit}</span></Fragment>}</dd>
+        </div>
+      ))}
+    </dl>
+  )}
+</section>

@@ -1,0 +1,50 @@
+---
+/** The plugin store grid: every official plugin with its mark, category, tier and a link to its page. */
+import { resolveFactsText, rootAttrs, textHook, type SectionProps } from "../props";
+import PluginGlyph from "./art/PluginGlyph.astro";
+import { CATEGORY_LABEL, PLUGINS, pluginHref } from "./plugins";
+
+type Props = SectionProps;
+const { section, facts, index, edit } = Astro.props;
+const p = section.props;
+const f = textHook(edit);
+const t = (v: unknown) => resolveFactsText(v, facts);
+const categories = [...new Set(PLUGINS.map((plugin) => plugin.category))];
+const Title = index === 0 ? "h1" : "h2";
+---
+<section {...rootAttrs(section, edit)} class="sb sb-store">
+  <div class="sb-wrap">
+    {(p.eyebrow || p.title) && (
+      <header class="sb-head">
+        {p.eyebrow && <p class="sb-label sb-accent-text" {...f("/eyebrow")}>{t(p.eyebrow)}</p>}
+        {p.title && <Title class="sb-h2 sb-reveal" {...f("/title")}>{t(p.title)}</Title>}
+        {p.intro && <p class="sb-lede" {...f("/intro")}>{t(p.intro)}</p>}
+      </header>
+    )}
+    <fieldset class="sb-store-filter" aria-label="Filter by tier">
+      <legend class="sb-label">Show</legend>
+      <label><input type="radio" name="sb-tier" value="all" checked /> All <span>{PLUGINS.length}</span></label>
+      <label><input type="radio" name="sb-tier" value="runtime" /> Tier 1 runtime <span>{PLUGINS.filter((plugin) => plugin.tier !== "code").length}</span></label>
+      <label><input type="radio" name="sb-tier" value="code" /> Tier 2 code <span>{PLUGINS.filter((plugin) => plugin.tier === "code").length}</span></label>
+    </fieldset>
+    {categories.map((category) => (
+      <div class="sb-store-group" data-tiers={[...new Set(PLUGINS.filter((plugin) => plugin.category === category).map((plugin) => (plugin.tier === "code" ? "code" : "runtime")))].join(" ")}>
+        <h3 class="sb-label sb-store-cat">{CATEGORY_LABEL[category] ?? category} <span>{PLUGINS.filter((plugin) => plugin.category === category).length}</span></h3>
+        <ul class="sb-store-grid" role="list">
+          {PLUGINS.filter((plugin) => plugin.category === category).map((plugin) => (
+            <li class="sb-store-card" data-tier={plugin.tier === "code" ? "code" : "runtime"}>
+              <a href={pluginHref(plugin.slug)}>
+                <PluginGlyph slug={plugin.slug} category={plugin.category} class="sb-store-glyph" />
+                <span class="sb-store-body">
+                  <span class="sb-label"><span>{plugin.tier === "code" ? "Code plugin" : "Runtime plugin"} · v{plugin.version}</span><span class="sb-free">Free</span></span>
+                  <span class="sb-h3">{plugin.name}</span>
+                  <span class="sb-body">{plugin.tagline}</span>
+                </span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </div>
+    ))}
+  </div>
+</section>

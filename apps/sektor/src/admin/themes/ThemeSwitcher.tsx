@@ -1,7 +1,9 @@
 import { Check, Moon, Palette, ShieldCheck, Sun } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { Badge, cx } from "../ui/kit";
-import { ADMIN_THEMES, ADMIN_THEME_IDS, type AdminThemeId } from "./theme";
+import type { CustomAdminTheme } from "@sektor/core";
+import { api } from "../lib/api";
+import { ADMIN_THEMES, ADMIN_THEME_IDS, expandCustomTheme, type AdminThemeSelection } from "./theme";
 import { useAdminTheme } from "./ThemeProvider";
 
 export function ThemeSwitcher({ className }: { className?: string }) {
@@ -9,6 +11,12 @@ export function ThemeSwitcher({ className }: { className?: string }) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const menuId = useId();
+  const [customs, setCustoms] = useState<CustomAdminTheme[]>([]);
+
+  useEffect(() => {
+    if (!open) return;
+    api("GET /api/settings/custom-themes").then(setCustoms).catch(() => setCustoms([]));
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -26,7 +34,7 @@ export function ThemeSwitcher({ className }: { className?: string }) {
     };
   }, [open]);
 
-  const pick = (id: AdminThemeId) => {
+  const pick = (id: AdminThemeSelection) => {
     void setTheme(id);
     setOpen(false);
   };
@@ -112,6 +120,26 @@ export function ThemeSwitcher({ className }: { className?: string }) {
               );
             })}
           </div>
+          {customs.length > 0 && (
+            <div className="mt-1 grid gap-1 border-t border-line pt-2">
+              <span className="px-2.5 text-2xs font-semibold tracking-wider text-dim uppercase">Custom</span>
+              {customs.map((custom) => {
+                const item = expandCustomTheme(custom);
+                const active = item.id === themeId;
+                return (
+                  <button key={item.id} type="button" role="menuitemradio" aria-checked={active} data-theme-option={item.id} onClick={() => pick(item.id)}
+                    className={cx("flex min-h-10 w-full items-center gap-3 rounded-lg border px-2.5 py-1.5 text-left transition-colors", active ? "border-accent bg-raised text-ink" : "border-transparent text-soft hover:bg-raised hover:text-ink")}>
+                    <span className="flex h-6 w-10 shrink-0 overflow-hidden rounded-md border" style={{ borderColor: item.border, background: item.card }} aria-hidden>
+                      <span className="w-3" style={{ background: item.nav }} />
+                      <span className="m-1 h-1.5 w-4 self-end rounded-full" style={{ background: item.accent }} />
+                    </span>
+                    <span className="min-w-0 flex-1 truncate text-[0.8125rem] font-medium text-ink">{item.name}</span>
+                    {active && <Check size={15} className="shrink-0 text-accent" aria-hidden />}
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
       )}
     </div>
@@ -125,7 +153,7 @@ export function ThemePaletteGrid() {
     <div
       role="radiogroup"
       aria-label="Admin appearance theme"
-      className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3"
+      className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"
       data-testid="appearance-theme-grid"
     >
       {ADMIN_THEME_IDS.map((id) => {

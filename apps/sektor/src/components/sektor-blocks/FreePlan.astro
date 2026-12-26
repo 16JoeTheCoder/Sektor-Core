@@ -1,0 +1,42 @@
+---
+import Actions from "../Actions.astro";
+import { list, resolveFactsText, rootAttrs, textHook, type SectionProps } from "../props";
+import PluginGlyph from "./art/PluginGlyph.astro";
+import { CATEGORY_LABEL, PLUGINS, pluginHref } from "./plugins";
+
+type Props = SectionProps;
+const { section, facts, index, edit } = Astro.props;
+const p = section.props;
+const f = textHook(edit);
+const t = (v: unknown) => resolveFactsText(v, facts);
+const includes = list(p.includes).map((v) => t(v)).filter(Boolean).slice(0, 12);
+const Title = index === 0 ? "h1" : "h2";
+---
+<section {...rootAttrs(section, edit)} class="sb sb-plan">
+  <div class="sb-wrap">
+    <div class="sb-plan-card">
+      <div class="sb-plan-price">
+        {p.eyebrow && <p class="sb-label sb-accent-text" {...f("/eyebrow")}>{t(p.eyebrow)}</p>}
+        <Title class="sb-h2" {...f("/title")}>{t(p.title)}</Title>
+        <p class="sb-plan-amount"><span class="sb-num" {...f("/price")}>{t(p.price)}</span> <span class="sb-unit" {...f("/priceNote")}>{t(p.priceNote)}</span></p>
+        {p.note && <p class="sb-body" {...f("/note")}>{t(p.note)}</p>}
+        <Actions primary={p.primaryCta} secondary={p.secondaryCta} primaryPath="/primaryCta" secondaryPath="/secondaryCta" facts={facts} edit={edit} />
+      </div>
+      <ul class="sb-plan-list" role="list">
+        {includes.map((item, i) => <li {...f(`/includes/${i}`)}>{item}</li>)}
+      </ul>
+    </div>
+    <h3 class="sb-label sb-plan-sub">All {PLUGINS.length} plugins, forever free</h3>
+    <ul class="sb-catalog" role="list">
+      {PLUGINS.map((plugin) => (
+        <li class="sb-catalog-card">
+          <a href={pluginHref(plugin.slug)}>
+            <PluginGlyph slug={plugin.slug} category={plugin.category} size={56} class="sb-catalog-glyph" />
+            <span class="sb-catalog-text"><span class="sb-catalog-name">{plugin.name}</span><span class="sb-label">{CATEGORY_LABEL[plugin.category] ?? plugin.category} · v{plugin.version}</span></span>
+            <span class="sb-free">Free</span>
+          </a>
+        </li>
+      ))}
+    </ul>
+  </div>
+</section>

@@ -1,0 +1,40 @@
+---
+/** Pinned horizontal rail of every plugin; scrolling down slides the track sideways. */
+import { link, resolveFactsText, rootAttrs, textHook, type SectionProps } from "../props";
+import PluginGlyph from "./art/PluginGlyph.astro";
+import { CATEGORY_LABEL, PLUGINS, pluginHref } from "./plugins";
+
+type Props = SectionProps;
+const { section, facts, index, edit } = Astro.props;
+const p = section.props;
+const f = textHook(edit);
+const t = (v: unknown) => resolveFactsText(v, facts);
+const cta = link(p.cta, facts);
+const Title = index === 0 ? "h1" : "h2";
+---
+<section {...rootAttrs(section, edit)} class="sb sb-rail">
+  <div class="sb-rail-pin">
+    <div class="sb-wrap sb-rail-head">
+      <div>
+        {p.eyebrow && <p class="sb-label sb-accent-text" {...f("/eyebrow")}>{t(p.eyebrow)}</p>}
+        {p.title && <Title class="sb-h2" {...f("/title")}>{t(p.title)}</Title>}
+      </div>
+      <div class="sb-rail-side">
+        {p.intro && <p class="sb-lede" {...f("/intro")}>{t(p.intro)}</p>}
+        {cta && <a class="sb-btn" href={cta.href}><span {...f("/cta/label")}>{cta.label}</span> →</a>}
+      </div>
+    </div>
+    <ol class="sb-rail-track" role="list">
+      {PLUGINS.map((plugin, i) => (
+        <li class="sb-rail-card">
+          <a href={pluginHref(plugin.slug)} class="sb-rail-link">
+            <PluginGlyph slug={plugin.slug} category={plugin.category} class="sb-rail-glyph" />
+            <span class="sb-rail-meta sb-label"><span>{String(i + 1).padStart(2, "0")} · {CATEGORY_LABEL[plugin.category] ?? plugin.category}</span><span class="sb-free">Free</span></span>
+            <span class="sb-h3">{plugin.name}</span>
+            <span class="sb-body sb-rail-tag">{plugin.tagline}</span>
+          </a>
+        </li>
+      ))}
+    </ol>
+  </div>
+</section>

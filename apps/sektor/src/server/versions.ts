@@ -6,21 +6,18 @@ import {
   APP_VERSION, backupTriggerSchema, compareSemver, findAvailableUpdate, releaseManifestSchema,
   revertRequestSchema, sha256Hex, updaterConfigInputSchema, upgradeRequestSchema, validateBackupBundle,
   type BackupBundle, type BackupRecord, type BackupTrigger, type ReleaseChannel, type ReleaseManifest,
-  type RevertResult, type UpdaterConfigStatus, type UpgradeJobStatus, type UpgradeJobStep, type VersionsStatus,
+  type RevertResult, type UpdaterConfigStatus, type UpgradeJobStatus, type UpgradePreflight, type UpgradePreflightCheck, type UpgradeJobStep, type VersionsStatus,
 } from "@sektor/core";
 import { iterations } from "./auth";
+import { SCHEMA_VERSION } from "./bootstrap";
+import { queueFullIndexStatements } from "./kb/queue";
 import { bumpVersion, newId, now, parse, rows } from "./db";
 import { ApiException, notFound, readBody, reply, type AppEnv } from "./http";
 import { randomBytes, toBase64 } from "./random";
 import { invalidateBriefCache } from "./sectors";
+import { BACKUP_TABLES, restoreStatements } from "./tables";
+import { decryptSecret, encryptSecret, envFlag, envString } from "./secrets";
 
-interface SektorVersionsEnvExt {
-  SEKTOR_RELEASE_MANIFEST_URL?: string;
-  SEKTOR_MOCK_LATEST_VERSION?: string;
-  SEKTOR_ENCRYPTION_KEY?: string;
-}
-const envString = (env: Env, key: keyof SektorVersionsEnvExt): string | undefined =>
-  (env as Env & SektorVersionsEnvExt)[key]?.trim() || undefined;
 
 const MANIFEST_CACHE_KEY = "sektor:release-manifest:v1";
 const MANIFEST_TTL_SECONDS = 600; // 10 minutes
@@ -42,106 +39,8 @@ const FALLBACK_RELEASE_MANIFEST: ReleaseManifest = {
 const BACKUP_ID_RE = /^[a-zA-Z0-9_-]{8,64}$/;
 const GITHUB_REPO_RE = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
 
-/** Explicit static allowlist of tables & columns included in R2 backups and atomic revert. Auth tables are NEVER included. */
-const TABLE_COLUMNS = {
-  sektor_schemas: ["id", "manifest", "hash", "updated_at"],
-  sektor_pages: ["slug", "title", "status", "rev", "draft_sections", "live_sections", "seo", "live_seo", "live_title", "launch_score", "sort_order", "updated_at"],
-  sektor_page_revisions: ["slug", "rev", "title", "kind", "author", "launch_score", "sections", "seo", "created_at"],
-  sektor_blog_posts: ["slug", "title", "excerpt", "body", "cover", "tags", "author", "seo", "status", "rev", "seo_score", "reading_minutes", "published_at", "updated_at"],
-  sektor_media: ["id", "r2_key", "content_hash", "filename", "mime", "bytes", "width", "height", "focal_x", "focal_y", "alt", "tags", "created_at"],
-  sektor_facts: ["key", "label", "type", "value", "updated_at"],
-  sektor_facts_refs: ["fact_key", "page_slug"],
-  sektor_theme: ["id", "tokens", "rev", "updated_at"],
-  sektor_modules: ["slug", "id", "label", "icon", "grp", "enabled", "sort_order", "built_in", "fields", "config", "updated_at"],
-  sektor_module_records: ["id", "module_slug", "data", "rev", "status", "updated_at"],
-  sektor_sector_installs: ["slug", "version", "tier", "enabled", "pinned", "archived", "manifest", "config", "installed_at", "updated_at"],
-  sektor_admin_prefs: ["id", "theme_id", "updated_at"],
-  sektor_memory_decisions: ["id", "topic", "decision", "author", "created_at"],
-} as const;
-
-type BackupTableName = keyof typeof TABLE_COLUMNS;
-
-/** Ordered for INSERT (parent sektor_modules before child sektor_module_records). Reversed for DELETE. */
-const RESTORE_ORDER: readonly BackupTableName[] = [
-  "sektor_schemas",
-  "sektor_pages",
-  "sektor_page_revisions",
-  "sektor_blog_posts",
-  "sektor_media",
-  "sektor_facts",
-  "sektor_facts_refs",
-  "sektor_theme",
-  "sektor_modules",
-  "sektor_module_records",
-  "sektor_sector_installs",
-  "sektor_admin_prefs",
-  "sektor_memory_decisions",
-];
-
-/* ---------------------------- AES-GCM encryption ---------------------------- */
-
-const fromBase64 = (text: string): Uint8Array<ArrayBuffer> =>
-  Uint8Array.from(atob(text), (char) => char.charCodeAt(0));
-
-const toHex = (bytes: Uint8Array): string => {
-  let out = "";
-  for (const b of bytes) out += b.toString(16).padStart(2, "0");
-  return out;
-};
-
-const fromHex = (hex: string): Uint8Array<ArrayBuffer> => {
-  const clean = hex.trim();
-  const out = new Uint8Array(Math.floor(clean.length / 2));
-  for (let i = 0; i < out.length; i++) {
-    out[i] = Number.parseInt(clean.slice(i * 2, i * 2 + 2), 16);
-  }
-  return out;
-};
-
-async function getEncryptionKey(env: Env): Promise<{ key: CryptoKey; hardened: boolean }> {
-  const configured = envString(env, "SEKTOR_ENCRYPTION_KEY");
-  if (configured) {
-    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(configured));
-    const key = await crypto.subtle.importKey("raw", digest, "AES-GCM", false, ["encrypt", "decrypt"]);
-    return { key, hardened: true };
-  }
-
-  let row = await env.DB.prepare("SELECT value FROM sektor_meta WHERE key = 'updater_enc_key'").first<{ value: string }>();
-  if (!row?.value || !/^[a-f0-9]{64}$/i.test(row.value)) {
-    const generated = toHex(randomBytes(32));
-    await env.DB.prepare(
-      "INSERT OR IGNORE INTO sektor_meta (key, value) VALUES ('updater_enc_key', ?1)",
-    ).bind(generated).run();
-    row = await env.DB.prepare("SELECT value FROM sektor_meta WHERE key = 'updater_enc_key'").first<{ value: string }>();
-  }
-  const keyBytes = fromHex(row?.value ?? toHex(randomBytes(32)));
-  const key = await crypto.subtle.importKey("raw", keyBytes, "AES-GCM", false, ["encrypt", "decrypt"]);
-  return { key, hardened: false };
-}
-
-async function encryptSecret(env: Env, plaintext: string): Promise<string> {
-  if (!plaintext) return "";
-  const { key } = await getEncryptionKey(env);
-  const iv = randomBytes(12);
-  const ciphertext = new Uint8Array(
-    await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, new TextEncoder().encode(plaintext)),
-  );
-  const combined = new Uint8Array(iv.byteLength + ciphertext.byteLength);
-  combined.set(iv, 0);
-  combined.set(ciphertext, iv.byteLength);
-  return `v1:${toBase64(combined)}`;
-}
-
-async function decryptSecret(env: Env, stored: string): Promise<string> {
-  if (!stored || !stored.startsWith("v1:")) return "";
-  const { key } = await getEncryptionKey(env);
-  const combined = fromBase64(stored.slice(3));
-  if (combined.byteLength <= 12) return "";
-  const iv = combined.slice(0, 12);
-  const ciphertext = combined.slice(12);
-  const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, ciphertext);
-  return new TextDecoder().decode(plain);
-}
+/** Every content table except auth: the static allowlist lives in tables.ts and is shared with Operator checkpoints. */
+const RESTORE_ORDER = BACKUP_TABLES;
 
 /* ---------------------------- release manifest ---------------------------- */
 
@@ -257,6 +156,7 @@ const toJobStatus = (row: UpgradeJobRow): UpgradeJobStatus => ({
   status: row.status,
   backupId: row.backup_id,
   message: row.message,
+  ...(row.status === "failed" ? { failedStep: row.message.startsWith("Cannot upgrade directly") ? "compat" as const : row.message.startsWith("Backup") ? "backup" as const : "dispatch" as const } : {}),
   ...(row.manual_command ? { manualCommand: row.manual_command } : {}),
   ...(row.workflow_run_url ? { workflowRunUrl: row.workflow_run_url } : {}),
   startedAt: row.started_at,
@@ -345,40 +245,12 @@ async function readAndVerifyBackupBundle(env: Env, id: string): Promise<{ row: B
   return { row, rawJson, bundle: validated.bundle };
 }
 
-const SQL_IDENT_RE = /^[a-z_][a-z0-9_]*$/;
-
 function buildRestoreStatements(env: Env, bundle: BackupBundle): { statements: D1PreparedStatement[]; restoredTables: Record<string, number> } {
-  const statements: D1PreparedStatement[] = [];
-  const restoredTables: Record<string, number> = {};
-
-  // Delete in reverse order so child table sektor_module_records is cleared before parent sektor_modules.
-  for (const table of [...RESTORE_ORDER].reverse()) {
-    if (!SQL_IDENT_RE.test(table)) throw new ApiException("VALIDATION", `Invalid table identifier "${table}".`);
-    if (Object.hasOwn(bundle.tables, table)) {
-      statements.push(env.DB.prepare(`DELETE FROM ${table}`));
-    }
-  }
-
-  // Insert in forward order with strictly whitelisted static table + column identifiers and parameterized values.
-  for (const table of RESTORE_ORDER) {
-    const tableRows = bundle.tables[table];
-    if (!tableRows) continue;
-    restoredTables[table] = tableRows.length;
-    const allowedCols = TABLE_COLUMNS[table];
-    for (const rowObj of tableRows) {
-      const cols = allowedCols.filter((col) => SQL_IDENT_RE.test(col) && Object.hasOwn(rowObj, col));
-      if (cols.length === 0) continue;
-      const placeholders = cols.map((_, idx) => `?${idx + 1}`).join(", ");
-      const values = cols.map((col) => {
-        const val = rowObj[col];
-        return val === undefined ? null : val;
-      });
-      statements.push(
-        env.DB.prepare(`INSERT INTO ${table} (${cols.join(", ")}) VALUES (${placeholders})`).bind(...values),
-      );
-    }
-  }
-
+  const { statements, restoredTables } = restoreStatements(env, bundle.tables, RESTORE_ORDER);
+  // v2.4.0: a forgotten memory note stays forgotten, and the knowledge index is rebuilt from what was restored.
+  statements.push(env.DB.prepare("DELETE FROM sektor_memory WHERE id IN (SELECT id FROM sektor_memory_tombstones)"));
+  statements.push(env.DB.prepare("DELETE FROM sektor_kb_fts"), env.DB.prepare("DELETE FROM sektor_kb_chunks"));
+  statements.push(...queueFullIndexStatements(env, now()));
   statements.push(bumpVersion(env));
   return { statements, restoredTables };
 }
@@ -426,20 +298,98 @@ const backupCreateBodySchema = z.strictObject({
 });
 
 /** Public unauthenticated health endpoint registered before requireAuth. */
+const UPSTREAM_REPO = "16JoeTheCoder/Sektor";
+
+/**
+ * Checks everything the GitHub upgrade path needs before dispatching, so a failure names its cause and its fix
+ * instead of a bare HTTP status. GitHub answers 404 (not 403) when a token cannot see a repo, which is the usual
+ * reason a dispatch "returns 404".
+ */
+async function githubPreflight(env: Env, row: UpdaterConfigRow | null, targetVersion: string): Promise<UpgradePreflight> {
+  const repo = row?.github_repo ?? "";
+  const workflow = row?.github_workflow || "sektor-upgrade.yml";
+  const tag = `v${targetVersion}`;
+  const checks: UpgradePreflightCheck[] = [];
+  const base = { repo, workflow, upstream: UPSTREAM_REPO, tag };
+  if (envFlag(env, "SEKTOR_MOCK_GITHUB")) {
+    for (const [id, label] of [["config", "Repository and token saved"], ["repo", "Token can see the repository"], ["push", "Token can write to it"], ["workflow", "Upgrade workflow is on the default branch"], ["secrets", "Cloudflare secrets are set"], ["tag", `Sektor ${tag} is released`]] as const) checks.push({ id, label, ok: true, detail: "Mock GitHub." });
+    return { ...base, ready: true, branch: "main", checks };
+  }
+  const configured = Boolean(repo && GITHUB_REPO_RE.test(repo) && row?.github_token_enc);
+  checks.push(configured
+    ? { id: "config", label: "Repository and token saved", ok: true, detail: `${repo}, token saved.` }
+    : { id: "config", label: "Repository and token saved", ok: false, detail: !repo ? "No repository is set." : !GITHUB_REPO_RE.test(repo) ? `"${repo}" is not in owner/repo form.` : "No GitHub token is saved.", fix: "In Settings → Versions & GitHub, enter the repository you deploy from (owner/repo) and a token, then Save." });
+  const token = configured && row ? await decryptSecret(env, row.github_token_enc).catch(() => "") : "";
+  const gh = (path: string, auth = true) => fetch(`https://api.github.com${path}`, {
+    headers: { Accept: "application/vnd.github+json", "User-Agent": `Sektor-Updater/${APP_VERSION}`, "X-GitHub-Api-Version": "2022-11-28", ...(auth && token ? { Authorization: `Bearer ${token}` } : {}) },
+    signal: AbortSignal.timeout(8000),
+  }).catch(() => null);
+  let branch: string | null = null;
+  if (configured && !token) checks.push({ id: "repo", label: "Token can see the repository", ok: false, detail: "The saved token cannot be decrypted (SEKTOR_ENCRYPTION_KEY changed).", fix: "Paste the token again and Save." });
+  else if (configured) {
+    const res = await gh(`/repos/${repo}`);
+    if (!res) checks.push({ id: "repo", label: "Token can see the repository", ok: null, detail: "GitHub did not answer in time." });
+    else if (res.status === 401) checks.push({ id: "repo", label: "Token can see the repository", ok: false, detail: "GitHub rejected the token (expired or revoked).", fix: "Create a new token (see the walkthrough below), paste it and Save." });
+    else if (!res.ok) checks.push({ id: "repo", label: "Token can see the repository", ok: false, detail: `GitHub answered ${res.status} for ${repo}: the name is wrong or this token was not given that repository.`, fix: "Check owner/repo spelling. For a fine-grained token, add this repository under Repository access." });
+    else {
+      const info = (await res.json().catch(() => ({}))) as { default_branch?: string; permissions?: { push?: boolean } };
+      branch = info.default_branch ?? "main";
+      checks.push({ id: "repo", label: "Token can see the repository", ok: true, detail: `${repo}, default branch ${branch}.` });
+      checks.push(info.permissions?.push === false
+        ? { id: "push", label: "Token can write to it", ok: false, detail: "The token can read the repository but not write to it.", fix: "Give the token Contents: Read and write and Actions: Read and write (classic token: repo and workflow scopes)." }
+        : { id: "push", label: "Token can write to it", ok: info.permissions ? true : null, detail: info.permissions ? "Write access confirmed." : "GitHub did not report permissions for this token." });
+      const wf = await gh(`/repos/${repo}/actions/workflows/${encodeURIComponent(workflow)}`);
+      const wfInfo = wf?.ok ? ((await wf.json().catch(() => ({}))) as { state?: string }) : null;
+      checks.push(!wf ? { id: "workflow", label: "Upgrade workflow is on the default branch", ok: null, detail: "GitHub did not answer in time." }
+        : wf.status === 404 ? { id: "workflow", label: "Upgrade workflow is on the default branch", ok: false, detail: `.github/workflows/${workflow} is not on ${branch}.`, fix: `Copy .github/workflows/sektor-upgrade.yml from ${UPSTREAM_REPO} into your repository, commit it to ${branch} and push.` }
+        : !wf.ok ? { id: "workflow", label: "Upgrade workflow is on the default branch", ok: null, detail: `GitHub answered ${wf.status} when reading workflows.`, fix: "Give the token Actions: Read and write." }
+        : wfInfo?.state && wfInfo.state !== "active" ? { id: "workflow", label: "Upgrade workflow is on the default branch", ok: false, detail: `The workflow is ${wfInfo.state.replaceAll("_", " ")}.`, fix: "Open the repository's Actions tab, pick Sektor Core Upgrade and enable it." }
+        : { id: "workflow", label: "Upgrade workflow is on the default branch", ok: true, detail: `${workflow} is active.` });
+      const sec = await gh(`/repos/${repo}/actions/secrets`);
+      if (sec?.ok) {
+        const names = new Set(((await sec.json().catch(() => ({}))) as { secrets?: { name: string }[] }).secrets?.map((entry) => entry.name) ?? []);
+        const missing = ["CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ACCOUNT_ID"].filter((name) => !names.has(name));
+        checks.push(missing.length
+          ? { id: "secrets", label: "Cloudflare secrets are set", ok: false, detail: `Missing repository secrets: ${missing.join(", ")}.`, fix: "Repository → Settings → Secrets and variables → Actions → New repository secret, once for each." }
+          : { id: "secrets", label: "Cloudflare secrets are set", ok: true, detail: "CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID exist." });
+      } else checks.push({ id: "secrets", label: "Cloudflare secrets are set", ok: null, detail: "This token cannot list secrets, so they were not checked.", fix: "Make sure CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID are repository secrets; the deploy step needs both." });
+    }
+  }
+  const tagRes = await gh(`/repos/${UPSTREAM_REPO}/git/ref/tags/${tag}`, false);
+  checks.push(!tagRes ? { id: "tag", label: `Sektor ${tag} is released`, ok: null, detail: "GitHub did not answer in time." }
+    : tagRes.status === 404 ? { id: "tag", label: `Sektor ${tag} is released`, ok: false, detail: `${UPSTREAM_REPO} has no ${tag} tag yet, so the workflow has nothing to fetch.`, fix: `Wait for the ${tag} GitHub Release, or upgrade by hand with the CLI steps below.` }
+    : { id: "tag", label: `Sektor ${tag} is released`, ok: tagRes.ok ? true : null, detail: tagRes.ok ? `${tag} found on ${UPSTREAM_REPO}.` : `GitHub answered ${tagRes.status}.` });
+  return { ...base, ready: checks.every((check) => check.ok !== false), branch, checks };
+}
+
 export function registerHealth(app: Hono<AppEnv>): void {
   app.get("/api/health", async (c) => {
-    const [ping, sectorRows] = await c.env.DB.batch([
-      c.env.DB.prepare("SELECT 1 AS ok"),
-      c.env.DB.prepare("SELECT slug FROM sektor_sector_installs WHERE enabled = 1 AND archived = 0 ORDER BY slug"),
-    ]);
-    const dbOk = rows<{ ok: number }>(ping)[0]?.ok === 1;
-    const installedSectors = rows<{ slug: string }>(sectorRows).map((r) => r.slug);
+    const probe = c.req.query("probe") === "1";
+    let dbOk = false;
+    let installedSectors: string[] = [];
+    let schemaVersion = 0;
+    try {
+      const [ping, sectorRows, schemaRow] = await c.env.DB.batch([
+        c.env.DB.prepare("SELECT 1 AS ok"),
+        c.env.DB.prepare("SELECT slug FROM sektor_sector_installs WHERE enabled = 1 AND archived = 0 ORDER BY slug"),
+        c.env.DB.prepare("SELECT CAST(value AS INTEGER) AS v FROM sektor_meta WHERE key = 'schema_version'"),
+      ]);
+      dbOk = rows<{ ok: number }>(ping)[0]?.ok === 1;
+      installedSectors = rows<{ slug: string }>(sectorRows).map((r) => r.slug);
+      schemaVersion = rows<{ v: number }>(schemaRow)[0]?.v ?? 0;
+    } catch (error) {
+      // A probe against a database this code has never booted can find tables missing; report instead of failing.
+      if (!probe) throw error;
+    }
     return reply(c, "GET /api/health", {
       ok: true,
       version: APP_VERSION,
       db: dbOk ? "ok" : "error",
       installedSectors,
       pbkdf2Iters: iterations(c.env),
+      schemaVersion,
+      codeSchemaVersion: Number(SCHEMA_VERSION),
+      ...(probe ? { probe: true } : {}),
     });
   });
 }
@@ -557,6 +507,14 @@ export function registerVersions(app: Hono<AppEnv>): void {
     });
   });
 
+  app.post("/api/versions/github/check", async (c) => {
+    const body = await readBody(c, z.strictObject({ targetVersion: z.string().regex(/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/).optional() }), 1024);
+    const configRow = await c.env.DB.prepare("SELECT * FROM sektor_updater_config WHERE id = 'default'").first<UpdaterConfigRow>();
+    const manifest = await loadReleaseManifest(c.env);
+    const update = findAvailableUpdate(APP_VERSION, manifest, configRow?.channel === "beta" ? "beta" : "stable", envString(c.env, "SEKTOR_MOCK_LATEST_VERSION"));
+    return reply(c, "POST /api/versions/github/check", await githubPreflight(c.env, configRow, body.targetVersion ?? update.latestVersion));
+  });
+
   app.post("/api/versions/upgrade", async (c) => {
     const body = await readBody(c, upgradeRequestSchema, 8192);
     const configRow = await c.env.DB.prepare("SELECT * FROM sektor_updater_config WHERE id = 'default'").first<UpdaterConfigRow>();
@@ -628,8 +586,19 @@ export function registerVersions(app: Hono<AppEnv>): void {
       return reply(c, "POST /api/versions/upgrade", manual);
     }
 
-    await updateJob("dispatching", `Dispatching GitHub Actions workflow for v${targetVersion}...`, { backupId });
+    await updateJob("dispatching", `Checking GitHub setup for v${targetVersion}...`, { backupId });
     const workflow = configRow.github_workflow || "sektor-upgrade.yml";
+    const preflight = await githubPreflight(c.env, configRow, targetVersion);
+    const blocker = preflight.checks.find((check) => check.ok === false);
+    if (blocker) {
+      const failed = await updateJob("failed", `GitHub setup: ${blocker.detail}${blocker.fix ? ` ${blocker.fix}` : ""}`, { backupId, manualCommand });
+      c.set("audit", { action: "versions.upgrade", target: `upgrade:${jobId}`, keys: body });
+      return reply(c, "POST /api/versions/upgrade", failed);
+    }
+    if (envFlag(c.env, "SEKTOR_MOCK_GITHUB")) {
+      const done = await updateJob("completed", `Dispatched ${workflow} on ${configRow.github_repo} for Sektor v${targetVersion} (mock).`, { backupId });
+      return reply(c, "POST /api/versions/upgrade", done);
+    }
     const workflowRunUrl = `https://github.com/${configRow.github_repo}/actions/workflows/${encodeURIComponent(workflow)}`;
     try {
       const githubToken = await decryptSecret(c.env, configRow.github_token_enc);
@@ -645,8 +614,8 @@ export function registerVersions(app: Hono<AppEnv>): void {
             "X-GitHub-Api-Version": "2022-11-28",
           },
           body: JSON.stringify({
-            ref: "main",
-            inputs: { target_version: targetVersion },
+            ref: preflight.branch ?? "main",
+            inputs: { target_version: targetVersion, ...(backupId ? { backup_id: backupId } : {}) },
           }),
           signal: AbortSignal.timeout(10_000),
         },
@@ -662,7 +631,11 @@ export function registerVersions(app: Hono<AppEnv>): void {
       }
       const failed = await updateJob(
         "failed",
-        `GitHub Actions dispatch returned HTTP ${dispatchRes.status}. You can still upgrade manually via CLI.`,
+        `GitHub Actions dispatch returned HTTP ${dispatchRes.status}. ${dispatchRes.status === 404
+          ? `The token cannot reach ${configRow.github_repo} or ${workflow} is not on ${preflight.branch ?? "main"}.`
+          : dispatchRes.status === 403 ? "The token needs Actions: Read and write (classic token: workflow scope)."
+          : dispatchRes.status === 422 ? `${workflow} has no workflow_dispatch trigger with a target_version input.`
+          : "GitHub refused the request."} Use Check GitHub setup for the exact fix, or upgrade with the CLI steps.`,
         { backupId, manualCommand, workflowRunUrl },
       );
       c.set("audit", { action: "versions.upgrade", target: `upgrade:${jobId}`, keys: body });

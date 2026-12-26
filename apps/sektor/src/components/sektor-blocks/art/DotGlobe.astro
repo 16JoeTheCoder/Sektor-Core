@@ -1,0 +1,23 @@
+---
+/** A halftone globe: dots on a rotated sphere, front dots brighter, with an ember meridian. */
+import { r1 } from "./seed";
+
+interface Props { class?: string; tilt?: number }
+const { class: cls = "", tilt = 0.42 } = Astro.props;
+const R = 300, cx = 320, cy = 320, dots: { x: number; y: number; r: number; o: number; hot: boolean }[] = [];
+for (let lat = -80; lat <= 80; lat += 7) {
+  const phi = (lat * Math.PI) / 180, n = Math.max(6, Math.round(64 * Math.cos(phi)));
+  for (let k = 0; k < n; k++) {
+    const lam = (k / n) * Math.PI * 2;
+    let x = Math.cos(phi) * Math.sin(lam), y = Math.sin(phi), z = Math.cos(phi) * Math.cos(lam);
+    const y2 = y * Math.cos(tilt) - z * Math.sin(tilt); z = y * Math.sin(tilt) + z * Math.cos(tilt); y = y2;
+    if (z < -0.15) continue;
+    dots.push({ x: r1(cx + x * R), y: r1(cy - y * R), r: r1(1 + z * 2.2), o: r1(0.15 + z * 0.75), hot: Math.abs(lam - 1.1) < 0.06 || Math.abs(lat - 7) < 1 });
+  }
+}
+---
+<svg class:list={["sb-art sb-globe", cls]} viewBox="0 0 640 640" aria-hidden="true">
+  <defs><radialGradient id="sb-globe-glow" cx="50%" cy="50%" r="50%"><stop offset="0.7" stop-color="#FF6A3D" stop-opacity="0" /><stop offset="0.92" stop-color="#FF6A3D" stop-opacity="0.18" /><stop offset="1" stop-color="#FF6A3D" stop-opacity="0" /></radialGradient></defs>
+  <circle cx={cx} cy={cy} r={R + 18} fill="url(#sb-globe-glow)" />
+  <g class="sb-globe-dots">{dots.map((d) => <circle cx={d.x} cy={d.y} r={d.hot ? d.r + 0.6 : d.r} fill={d.hot ? "#FF6A3D" : "#E9E4DA"} opacity={d.hot ? Math.min(1, d.o + 0.2) : d.o} />)}</g>
+</svg>

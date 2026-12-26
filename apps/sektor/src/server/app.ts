@@ -14,11 +14,21 @@ import { registerMedia, registerMediaFiles } from "./media";
 import { registerModules } from "./modules";
 import { registerPages } from "./pages";
 import { registerPublic } from "./public";
+import { registerPublicSeo, registerSeo } from "./seo";
 import { registerSchemas } from "./schemas";
-import { createCodeSectorHelpers, registerPublicSectors, registerSectors } from "./sectors";
+import { registerOperator } from "./operator";
+import { registerPreferences } from "./preferences";
+import { registerRepo, registerRepoConfig } from "./repo";
+import { createCodeSectorHelpers, registerPublicSectors, registerSectorExtensions, registerSectors } from "./sectors";
 import { registerSettings } from "./settings";
 import { deferTelemetry, recordTelemetry, registerSentinel, registerTelemetry } from "./telemetry";
 import { registerHealth, registerVersions } from "./versions";
+import { registerMemory } from "./memory";
+import { registerKnowledge } from "./kb/routes";
+import { drainQueue } from "./kb/index";
+import { defer } from "./http";
+import type { MiddlewareHandler } from "hono";
+import { registerDirectUpgrade } from "./upgrade-direct";
 
 export { recordTelemetry };
 
@@ -26,6 +36,18 @@ export interface SektorAppOptions {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   codeSectors?: CodeSectorServerDef<any, any>[];
 }
+
+/**
+ * v2.4.0: after a successful content write, index what changed in the background (a few refs only, so it stays
+ * inside the 10 ms CPU budget). The hourly cron catches anything this misses.
+ */
+// Operator calls are left to the cron and the next content write: most are reads, and kicking on each would rescan.
+const KB_WRITE_PATHS = /^\/api\/(?:pages|blog|modules|sectors|memory|next-pass|schemas)(?:\/|$)/;
+const kbKick: MiddlewareHandler<AppEnv> = async (c, next) => {
+  await next();
+  if (c.req.method === "GET" || c.res.status >= 400 || !KB_WRITE_PATHS.test(c.req.path)) return;
+  defer(c, drainQueue(c.env, 6));
+};
 
 export function createSektorApp(opts?: SektorAppOptions): Hono<{ Bindings: Env }> {
   const api = new Hono<AppEnv>();
@@ -39,11 +61,12 @@ export function createSektorApp(opts?: SektorAppOptions): Hono<{ Bindings: Env }
     return errorResponse(c, problem);
   });
 
-  for (const path of ["/api/*", "/mcp", "/llms.txt", "/llms-full.txt"]) api.use(path, bootstrapped);
+  for (const path of ["/api/*", "/mcp", "/llms.txt", "/llms-full.txt", "/robots.txt", "/sitemap.xml"]) api.use(path, bootstrapped);
   registerMediaFiles(api);
   registerTelemetry(api);
   registerHealth(api);
   registerPublic(api);
+  registerPublicSeo(api);
   registerPublicSectors(api);
   registerMcp(api);
   registerPublicAuth(api);
@@ -55,13 +78,22 @@ export function createSektorApp(opts?: SektorAppOptions): Hono<{ Bindings: Env }
     sector.registerRoutes(api, codeHelpers);
   }
 
+  // Tier C repo routes accept repo:read / repo:write tokens instead of admin:write.
+  registerRepo(api);
+
   // Everything below needs a session or an admin:write token.
-  api.use("/api/*", requireAuth, audited);
+  api.use("/api/*", requireAuth, audited, kbKick);
   registerAuth(api);
   registerDashboard(api);
   registerModules(api);
+  registerSectorExtensions(api, codeSectorSlugs);
   registerSectors(api, codeSectorSlugs);
+  registerPreferences(api, codeSectorSlugs);
+  registerOperator(api);
+  registerRepoConfig(api);
   registerVersions(api);
+  registerDirectUpgrade(api);
+  registerSeo(api);
   registerPages(api);
   registerSchemas(api);
   registerMedia(api);
@@ -69,6 +101,8 @@ export function createSektorApp(opts?: SektorAppOptions): Hono<{ Bindings: Env }
   registerSettings(api);
   registerAgents(api);
   registerSentinel(api);
+  registerMemory(api);
+  registerKnowledge(api);
   api.all("/api/*", (c) => errorResponse(c, new ApiException("NOT_FOUND", "There is no such endpoint.")));
 
   const app = new Hono<{ Bindings: Env }>();
@@ -97,5 +131,9 @@ export async function maintenance(env: Env): Promise<void> {
     env.DB.prepare(`DELETE FROM sektor_page_revisions WHERE (slug, rev) IN (
       SELECT slug, rev FROM (SELECT slug, rev, ROW_NUMBER() OVER (PARTITION BY slug ORDER BY rev DESC) AS place FROM sektor_page_revisions) WHERE place > 50)`),
     env.DB.prepare("DELETE FROM sektor_snapshots WHERE id NOT IN (SELECT id FROM sektor_snapshots ORDER BY created_at DESC LIMIT 1000)"),
+    // v2.4.0: expired memory proposals, and tombstones old enough that no restorable backup predates them... kept 400 days.
+    env.DB.prepare("DELETE FROM sektor_memory WHERE status = 'proposed' AND created_at < ?1").bind(before(14)),
+    env.DB.prepare("DELETE FROM sektor_memory_tombstones WHERE forgotten_at < ?1").bind(before(400)),
   ]);
+  await drainQueue(env, 40, { sweep: true }).catch((error: unknown) => console.error("kb cron", error));
 }

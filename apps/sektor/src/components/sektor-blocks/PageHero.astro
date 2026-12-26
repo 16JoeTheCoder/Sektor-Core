@@ -1,0 +1,32 @@
+---
+import Actions from "../Actions.astro";
+import { resolveFactsText, rootAttrs, str, textHook, type SectionProps } from "../props";
+import DotGlobe from "./art/DotGlobe.astro";
+import IsoCore from "./art/IsoCore.astro";
+
+type Props = SectionProps;
+const { section, facts, index, edit } = Astro.props;
+const p = section.props;
+const f = textHook(edit);
+const t = (v: unknown) => resolveFactsText(v, facts);
+const art = ["core", "globe", "zero", "none"].includes(str(p.art)) ? str(p.art) : "globe";
+const Title = index === 0 ? "h1" : "h2";
+---
+<section {...rootAttrs(section, edit)} class:list={["sb", "sb-page-hero", `sb-page-hero-${art}`]}>
+  <div class="sb-hero-grid" aria-hidden="true"></div>
+  <div class="sb-wrap sb-page-hero-layout">
+    <div class="sb-page-hero-copy">
+      {p.eyebrow && <p class="sb-label sb-accent-text" {...f("/eyebrow")}>{t(p.eyebrow)}</p>}
+      <Title class="sb-page-title" {...f("/title")}>{t(p.title)}</Title>
+      {p.lede && <p class="sb-lede" {...f("/lede")}>{t(p.lede)}</p>}
+      <Actions primary={p.primaryCta} secondary={p.secondaryCta} primaryPath="/primaryCta" secondaryPath="/secondaryCta" facts={facts} edit={edit} />
+    </div>
+    {art !== "none" && (
+      <div class="sb-page-hero-art" aria-hidden={art === "zero" ? "true" : undefined}>
+        {art === "core" && <IsoCore class="sb-page-core" cubes={12} />}
+        {art === "globe" && <DotGlobe />}
+        {art === "zero" && <Fragment><DotGlobe class="sb-zero-globe" tilt={0.2} /><span class="sb-zero">$0</span></Fragment>}
+      </div>
+    )}
+  </div>
+</section>

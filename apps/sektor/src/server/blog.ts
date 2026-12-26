@@ -9,6 +9,7 @@ import {
 import { bumpVersion, guard, now, parse, type PostRow } from "./db";
 import { ApiException, notFound, readBody, reply, type AppEnv } from "./http";
 import { assertRev } from "./pages";
+import { emitAfter } from "./events";
 
 export const toInput = (row: PostRow): BlogInput => ({
   slug: row.slug, title: row.title, excerpt: row.excerpt, body: row.body, cover: row.cover ? parse(row.cover) : null, tags: parse(row.tags), author: row.author, seo: parse(row.seo),
@@ -107,6 +108,7 @@ export function registerBlog(app: Hono<AppEnv>): void {
     assertRev(before.rev, body._rev);
     const row = await writePost(c.env, before, toInput(before), body.unpublish ? "draft" : "published");
     c.set("audit", { action: body.unpublish ? "post.unpublish" : "post.publish", target: `blog:${row.slug}` });
+    if (!body.unpublish) emitAfter(c, "blog.published", { slug: row.slug, title: row.title });
     return reply(c, "POST /api/blog/:slug/publish", toPost(row));
   });
 }

@@ -56,8 +56,30 @@ const CONTEXT_SQL = `SELECT
      FROM (SELECT slug, title, excerpt FROM sektor_blog_posts WHERE status = 'published' ORDER BY published_at DESC)) AS posts,
   (SELECT CAST(value AS INTEGER) FROM sektor_meta WHERE key = 'content_version') AS version`;
 
-/** Manifest, theme, facts and routes in one statement. Load it once per request and pass it down. */
+/**
+ * Isolate cache of the parsed context, keyed by content_version. Every content write bumps that counter, so a warm
+ * request reads one integer instead of the 85 KB manifest. The 60 s ceiling bounds any write that forgot to bump.
+ * Callers treat the context as read-only (they spread it, never mutate it).
+ */
+let contextCache: { ctx: SiteContext; at: number; db: unknown } | null = null;
+const CONTEXT_TTL_MS = 60_000;
+
+/** Drops the isolate copy (tests and rewinds call this; normal writes rely on content_version). */
+export const clearContextCache = (): void => { contextCache = null; };
+
+/** Manifest, theme, facts and routes. Load it once per request and pass it down. */
 export async function loadContext(env: Env): Promise<SiteContext> {
+  const cached = contextCache;
+  if (cached && cached.db === env.DB && Date.now() - cached.at < CONTEXT_TTL_MS) {
+    const version = await env.DB.prepare("SELECT CAST(value AS INTEGER) AS v FROM sektor_meta WHERE key = 'content_version'").first<{ v: number }>();
+    if (version?.v === cached.ctx.version) return cached.ctx;
+  }
+  const ctx = await readContext(env);
+  contextCache = { ctx, at: Date.now(), db: env.DB };
+  return ctx;
+}
+
+async function readContext(env: Env): Promise<SiteContext> {
   const row = await env.DB.prepare(CONTEXT_SQL).first<Record<"manifest" | "theme" | "facts" | "pages" | "posts", string> & { version: number }>();
   if (!row?.manifest || !row.theme) throw new ApiException("INTERNAL", "The site has not finished setting up. Try again in a moment.");
   const facts = parse<SiteContext["facts"]>(row.facts);

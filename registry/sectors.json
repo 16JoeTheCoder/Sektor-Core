@@ -1,15 +1,15 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-20T00:00:00Z",
+  "updatedAt": "2026-12-23T00:00:00Z",
   "sectors": [
     {
       "slug": "product-catalogue",
       "name": "Product Catalogue",
-      "tagline": "Structured SKUs, pricing, specs, and stock status with instant public JSON API.",
-      "description": "Manage industrial parts, retail products, or service packages in a typed D1 table. Every item gets a validated admin form, searchable table/card switcher, stock status badges, Markdown technical specs, and a zero-redeploy public endpoint at /api/public/sectors/product-catalogue.",
-      "version": "1.0.0",
+      "tagline": "Template-driven product catalogue: pick an industry, keep every field editable.",
+      "description": "Start from an Industry Template (tires & auto, coffee & beverages, kitchen appliances, apparel, electronics, real estate, B2B services or a blank slate), then add, rename, reorder or delete fields freely in the Template & Fields drawer. Every item gets a validated admin form, table/card views, optional live stock from Stock Manager and a zero-redeploy public feed at /api/public/sectors/product-catalogue.",
+      "version": "1.1.0",
       "sektorCompat": ">=2.1.0 <3.0.0",
-      "sha256": "9e571b19ff0c991cccc7fee98dc6ff0f7ed98824a46bfed82e27f628f3b84109",
+      "sha256": "4cab4a638dec4e0384ace6201d4c74e09a1250f39929748b7200a733ca03f79c",
       "tier": "runtime",
       "category": "commerce",
       "icon": "Package",
@@ -26,7 +26,7 @@
           "type": "text",
           "required": true,
           "max": 48,
-          "placeholder": "KAI-205-55R16"
+          "placeholder": "SKU-0001"
         },
         {
           "key": "name",
@@ -36,80 +36,27 @@
           "max": 120
         },
         {
-          "key": "brand",
-          "label": "Brand",
-          "type": "text",
-          "required": true,
-          "max": 64
-        },
-        {
           "key": "category",
           "label": "Category",
-          "type": "select",
-          "required": true,
-          "default": "standard",
-          "options": [
-            {
-              "value": "standard",
-              "label": "Standard"
-            },
-            {
-              "value": "commercial",
-              "label": "Commercial"
-            },
-            {
-              "value": "heavy-duty",
-              "label": "Heavy Duty"
-            },
-            {
-              "value": "accessories",
-              "label": "Accessories"
-            }
-          ]
-        },
-        {
-          "key": "size_spec",
-          "label": "Size / Spec",
           "type": "text",
-          "max": 80,
-          "placeholder": "205/55 R16 91V"
+          "max": 80
         },
         {
           "key": "price",
           "label": "Price",
           "type": "number",
-          "required": true,
           "min": 0
-        },
-        {
-          "key": "stock_status",
-          "label": "Stock Status",
-          "type": "select",
-          "required": true,
-          "default": "in_stock",
-          "options": [
-            {
-              "value": "in_stock",
-              "label": "In Stock"
-            },
-            {
-              "value": "low_stock",
-              "label": "Low Stock"
-            },
-            {
-              "value": "preorder",
-              "label": "Pre-order"
-            },
-            {
-              "value": "out_of_stock",
-              "label": "Out of Stock"
-            }
-          ]
         },
         {
           "key": "image",
           "label": "Product Image",
           "type": "media"
+        },
+        {
+          "key": "summary",
+          "label": "Summary",
+          "type": "textarea",
+          "max": 400
         },
         {
           "key": "featured",
@@ -119,7 +66,7 @@
         },
         {
           "key": "specs_md",
-          "label": "Technical Specs (Markdown)",
+          "label": "Specs (Markdown)",
           "type": "markdown",
           "max": 8000
         }
@@ -127,15 +74,24 @@
       "defaultConfig": {
         "currency": "IDR",
         "showOutOfStock": true,
-        "pageSize": 24
+        "pageSize": 24,
+        "template": "blank-custom"
       },
       "features": [
-        "Instant runtime install in under 100 ms with zero Worker redeploy",
-        "Typed SKU, brand, category, pricing, stock status, R2 image, and Markdown specs",
-        "Read-only public JSON feed at /api/public/sectors/product-catalogue",
-        "Editable via MCP cms_patch (mode: 'record') with 0 extra MCP tools"
+        "Eight Industry Templates applied in one click, then freely customised",
+        "Custom field editor: add, rename, reorder and delete FieldDef[] entries",
+        "Optional live stock badges from the Stock Manager Sector",
+        "Read-only public JSON feed and Astro SSR loader with zero client JS"
       ],
       "changelog": [
+        {
+          "version": "1.1.0",
+          "date": "2026-12-23",
+          "notes": [
+            "Industry Templates replace the fixed tyre schema; any vertical works out of the box.",
+            "Template & Fields drawer with a custom field editor."
+          ]
+        },
         {
           "version": "1.0.0",
           "date": "2026-12-20",
@@ -152,24 +108,18 @@
           "caption": "Filterable SKU table with stock badges, inline status, and quick edit drawer.",
           "sampleRecords": [
             {
-              "sku": "KAI-205-55R16",
-              "name": "Touring Pro 205/55 R16",
-              "brand": "Kairos",
-              "category": "standard",
-              "size_spec": "205/55 R16",
-              "price": 1250000,
-              "stock_status": "in_stock",
+              "sku": "KALA-01",
+              "name": "Kala Single-Origin Beans 250 g",
+              "category": "Coffee",
+              "price": 145000,
               "featured": true
             },
             {
-              "sku": "KAI-265-65R17",
-              "name": "All-Terrain HD 265/65 R17",
-              "brand": "Kairos",
-              "category": "heavy-duty",
-              "size_spec": "265/65 R17",
-              "price": 2180000,
-              "stock_status": "low_stock",
-              "featured": true
+              "sku": "KALA-02",
+              "name": "Kala Cold Brew Concentrate",
+              "category": "Beverage",
+              "price": 89000,
+              "featured": false
             }
           ]
         },
@@ -199,12 +149,9 @@
                   "op": "add",
                   "path": "",
                   "value": {
-                    "sku": "KAI-185-65R15",
-                    "name": "City Eco 185/65 R15",
-                    "brand": "Kairos",
-                    "category": "standard",
-                    "price": 890000,
-                    "stock_status": "in_stock"
+                    "sku": "KALA-03",
+                    "name": "Kala Drip Bags x10",
+                    "price": 75000
                   }
                 }
               ]
@@ -220,10 +167,143 @@
       ],
       "tags": [
         "catalogue",
+        "templates",
         "sku",
-        "commerce",
+        "commerce"
+      ]
+    },
+    {
+      "slug": "stock-manager",
+      "name": "Stock Manager",
+      "tagline": "In-house stock ledger with movement log, external sync hub and red low-stock alerts.",
+      "description": "A dedicated stock table (SKU, quantity, reserved, threshold, unit cost, location) with an inline spreadsheet editor, bulk save, CSV import/export and an append-only movement log. The External Sync Hub pulls or mirrors stock from Accurate Online, Shopify, WooCommerce, Square, Stripe or any REST endpoint over SSRF-guarded HTTPS with AES-GCM encrypted keys. Low or zero stock raises an urgent red sidebar badge and fires the stock.low webhook event.",
+      "version": "1.0.0",
+      "sektorCompat": ">=2.2.0 <3.0.0",
+      "sha256": "4f82aeec16ee6c3cf2afb8619e1fe2f011b708215989f1a1736d7574fe3deaa3",
+      "tier": "code",
+      "category": "operations",
+      "icon": "Boxes",
+      "author": "Sektor Core",
+      "license": "MIT OR Apache-2.0",
+      "verified": true,
+      "featured": true,
+      "viewMode": "table",
+      "publicApi": false,
+      "fields": [
+        {
+          "key": "sku",
+          "label": "SKU",
+          "type": "text",
+          "required": true,
+          "max": 64
+        },
+        {
+          "key": "name",
+          "label": "Name",
+          "type": "text",
+          "required": true,
+          "max": 160
+        },
+        {
+          "key": "qty",
+          "label": "Quantity",
+          "type": "number",
+          "min": 0
+        },
+        {
+          "key": "reserved",
+          "label": "Reserved",
+          "type": "number",
+          "min": 0
+        },
+        {
+          "key": "lowStockThreshold",
+          "label": "Low-stock threshold",
+          "type": "number",
+          "min": 0
+        },
+        {
+          "key": "location",
+          "label": "Location",
+          "type": "text",
+          "max": 80
+        }
+      ],
+      "defaultConfig": {
+        "defaultThreshold": 5,
+        "currency": "IDR",
+        "alertOnZeroOnly": false
+      },
+      "features": [
+        "Inline spreadsheet editing with -1/+1, direct quantity and bulk save",
+        "Append-only movement log with actor and reason",
+        "External Sync Hub: Accurate Online, Shopify, WooCommerce, Square, Stripe, Generic REST",
+        "Urgent red sidebar alerts only for low or zero stock"
+      ],
+      "changelog": [
+        {
+          "version": "1.0.0",
+          "date": "2026-12-23",
+          "notes": [
+            "Initial production release for Sektor v2.2.0."
+          ]
+        }
+      ],
+      "previewScreens": [
+        {
+          "id": "admin-table",
+          "label": "Admin Table",
+          "caption": "Spreadsheet stock table with red low-stock rows and bulk save.",
+          "sampleRecords": [
+            {
+              "sku": "KALA-01",
+              "name": "Kala Beans 250 g",
+              "qty": 2,
+              "reserved": 0,
+              "lowStockThreshold": 5,
+              "location": "Jakarta"
+            },
+            {
+              "sku": "KALA-02",
+              "name": "Cold Brew",
+              "qty": 48,
+              "reserved": 6,
+              "lowStockThreshold": 10,
+              "location": "Jakarta"
+            }
+          ]
+        },
+        {
+          "id": "record-form",
+          "label": "Record Form",
+          "caption": "Validated drawer generated from the Sector's FieldDef[] with R2 media picker."
+        },
+        {
+          "id": "mcp-json",
+          "label": "MCP JSON",
+          "caption": "Agents edit records through cms_patch without adding MCP tools.",
+          "mcpExample": {
+            "tool": "cms_patch",
+            "arguments": {
+              "mode": "stock_adjust",
+              "sku": "KALA-01",
+              "delta": 24,
+              "reason": "Restock"
+            }
+          }
+        }
+      ],
+      "d1Footprint": "sektor_stock_items + sektor_stock_movements (~0.4 KB/SKU)",
+      "permissions": [
+        "stock:read",
+        "stock:write",
+        "connectors:admin"
+      ],
+      "tags": [
+        "stock",
         "inventory",
-        "b2b"
+        "sync",
+        "alerts"
       ]
     },
     {
@@ -391,6 +471,219 @@
         "quotes",
         "webhook",
         "inbox"
+      ]
+    },
+    {
+      "slug": "redirects-manager",
+      "name": "Redirects Manager",
+      "tagline": "Edge 301/302 redirects with hit counters, managed from the admin.",
+      "description": "Add permanent or temporary redirects without a redeploy. Rules run as Worker middleware before Astro renders, count every hit and record when each rule last fired, so you can retire old URLs with confidence after a migration.",
+      "version": "1.0.0",
+      "sektorCompat": ">=2.2.0 <3.0.0",
+      "sha256": "b920d2350f2566f4e1efa099cd1c6f9611e45ddba2d61dd6a80df332f76afd45",
+      "tier": "code",
+      "category": "seo",
+      "icon": "Signpost",
+      "author": "Sektor Core",
+      "license": "MIT OR Apache-2.0",
+      "verified": true,
+      "featured": false,
+      "viewMode": "table",
+      "publicApi": false,
+      "fields": [
+        {
+          "key": "from",
+          "label": "From path",
+          "type": "text",
+          "required": true,
+          "max": 512,
+          "placeholder": "/old-page"
+        },
+        {
+          "key": "to",
+          "label": "Destination",
+          "type": "url",
+          "required": true
+        },
+        {
+          "key": "status",
+          "label": "Status",
+          "type": "select",
+          "options": [
+            {
+              "value": "301",
+              "label": "301 Permanent"
+            },
+            {
+              "value": "302",
+              "label": "302 Temporary"
+            }
+          ],
+          "default": "301"
+        }
+      ],
+      "defaultConfig": {},
+      "features": [
+        "Edge 301/302 redirects before Astro renders",
+        "Hit counter and last-hit time per rule",
+        "Enable or disable rules without deleting them",
+        "Same-site paths or HTTPS destinations only"
+      ],
+      "changelog": [
+        {
+          "version": "1.0.0",
+          "date": "2026-12-23",
+          "notes": [
+            "Initial production release for Sektor v2.2.0."
+          ]
+        }
+      ],
+      "previewScreens": [
+        {
+          "id": "admin-table",
+          "label": "Admin Table",
+          "caption": "Rules table with hit counters and enable toggles.",
+          "sampleRecords": [
+            {
+              "from": "/old-catalogue",
+              "to": "/catalogue",
+              "status": "301"
+            },
+            {
+              "from": "/promo",
+              "to": "/blog/new-season",
+              "status": "302"
+            }
+          ]
+        },
+        {
+          "id": "record-form",
+          "label": "Record Form",
+          "caption": "Validated drawer generated from the Sector's FieldDef[] with R2 media picker."
+        },
+        {
+          "id": "mcp-json",
+          "label": "MCP JSON",
+          "caption": "Agents edit records through cms_patch without adding MCP tools.",
+          "mcpExample": {
+            "tool": "cms_read",
+            "arguments": {
+              "target": "records",
+              "slug": "redirects-manager"
+            }
+          }
+        }
+      ],
+      "d1Footprint": "sektor_redirects (~0.2 KB/rule)",
+      "permissions": [
+        "redirects:write"
+      ],
+      "tags": [
+        "seo",
+        "redirects",
+        "migration"
+      ]
+    },
+    {
+      "slug": "webhooks-automation",
+      "name": "Webhooks Automation",
+      "tagline": "HMAC-signed outbound webhooks on publish, low stock, new lead and record writes.",
+      "description": "Subscribe HTTPS endpoints to page.published, blog.published, stock.low, lead.created and record.written. Every delivery is signed with HMAC-SHA256 (X-Sektor-Signature), SSRF-guarded, logged with status and latency, and can be replayed in one click from the delivery history.",
+      "version": "1.0.0",
+      "sektorCompat": ">=2.2.0 <3.0.0",
+      "sha256": "e712564136185c34862645758f5051b3951834cf0b32306ffc9afdb99d925761",
+      "tier": "code",
+      "category": "operations",
+      "icon": "Webhook",
+      "author": "Sektor Core",
+      "license": "MIT OR Apache-2.0",
+      "verified": true,
+      "featured": false,
+      "viewMode": "inbox",
+      "publicApi": false,
+      "fields": [
+        {
+          "key": "name",
+          "label": "Name",
+          "type": "text",
+          "required": true,
+          "max": 80
+        },
+        {
+          "key": "url",
+          "label": "Endpoint",
+          "type": "url",
+          "required": true
+        },
+        {
+          "key": "events",
+          "label": "Events",
+          "type": "text",
+          "max": 200
+        }
+      ],
+      "defaultConfig": {
+        "timeoutMs": 5000
+      },
+      "features": [
+        "Five event types wired into publish, stock, lead and record writes",
+        "HMAC-SHA256 signatures with per-hook secrets shown once",
+        "SSRF-safe HTTPS-only dispatcher with 5 s timeout",
+        "Delivery history with one-click replay"
+      ],
+      "changelog": [
+        {
+          "version": "1.0.0",
+          "date": "2026-12-23",
+          "notes": [
+            "Initial production release for Sektor v2.2.0."
+          ]
+        }
+      ],
+      "previewScreens": [
+        {
+          "id": "admin-table",
+          "label": "Admin Table",
+          "caption": "Hooks with event chips, delivery log and replay.",
+          "sampleRecords": [
+            {
+              "name": "Slack publish ping",
+              "url": "https://hooks.example.com/sektor",
+              "events": "page.published"
+            },
+            {
+              "name": "ERP restock",
+              "url": "https://erp.example.com/stock",
+              "events": "stock.low"
+            }
+          ]
+        },
+        {
+          "id": "record-form",
+          "label": "Record Form",
+          "caption": "Validated drawer generated from the Sector's FieldDef[] with R2 media picker."
+        },
+        {
+          "id": "mcp-json",
+          "label": "MCP JSON",
+          "caption": "Agents edit records through cms_patch without adding MCP tools.",
+          "mcpExample": {
+            "tool": "cms_read",
+            "arguments": {
+              "target": "records",
+              "slug": "webhooks-automation"
+            }
+          }
+        }
+      ],
+      "d1Footprint": "sektor_webhooks + sektor_webhook_deliveries (~1 KB/delivery)",
+      "permissions": [
+        "webhooks:write"
+      ],
+      "tags": [
+        "automation",
+        "webhooks",
+        "hmac"
       ]
     },
     {
@@ -931,6 +1224,1354 @@
         "json-ld",
         "opengraph",
         "schema-org"
+      ]
+    },
+    {
+      "slug": "promo-banners",
+      "name": "Promo Banners",
+      "tagline": "Scheduled site-wide promo bars with start and end dates.",
+      "description": "Run announcement bars and promo strips with a start date, end date, link and tone. Only banners inside their window are served publicly, so a sale ends on time without anyone touching the site.",
+      "version": "1.0.0",
+      "sektorCompat": ">=2.2.0 <3.0.0",
+      "sha256": "839d1e308dfd48a3041ab50ceed590071a32ee9e8022962b0901f3c22c2c6fc8",
+      "tier": "runtime",
+      "category": "commerce",
+      "icon": "Megaphone",
+      "author": "Sektor Core",
+      "license": "MIT OR Apache-2.0",
+      "verified": true,
+      "featured": false,
+      "viewMode": "cards",
+      "publicApi": true,
+      "fields": [
+        {
+          "key": "message",
+          "label": "Message",
+          "type": "text",
+          "required": true,
+          "max": 140
+        },
+        {
+          "key": "href",
+          "label": "Link",
+          "type": "url"
+        },
+        {
+          "key": "tone",
+          "label": "Tone",
+          "type": "select",
+          "options": [
+            {
+              "value": "accent",
+              "label": "Accent"
+            },
+            {
+              "value": "neutral",
+              "label": "Neutral"
+            },
+            {
+              "value": "warning",
+              "label": "Warning"
+            }
+          ],
+          "default": "accent"
+        },
+        {
+          "key": "startsAt",
+          "label": "Starts",
+          "type": "text",
+          "max": 32,
+          "placeholder": "2026-12-24"
+        },
+        {
+          "key": "endsAt",
+          "label": "Ends",
+          "type": "text",
+          "max": 32,
+          "placeholder": "2026-12-31"
+        }
+      ],
+      "defaultConfig": {
+        "maxActive": 1
+      },
+      "features": [
+        "Start and end dates enforced on the public feed",
+        "Accent, neutral and warning tones",
+        "Link to any page or HTTPS URL",
+        "One active banner by default, configurable"
+      ],
+      "changelog": [
+        {
+          "version": "1.0.0",
+          "date": "2026-12-23",
+          "notes": [
+            "Initial production release for Sektor v2.2.0."
+          ]
+        }
+      ],
+      "previewScreens": [
+        {
+          "id": "admin-table",
+          "label": "Admin Table",
+          "caption": "Typed admin table with inline edit, search and status.",
+          "sampleRecords": [
+            {
+              "message": "Year-end restock: free delivery over Rp 500k",
+              "href": "/catalogue",
+              "tone": "accent",
+              "startsAt": "2026-12-20",
+              "endsAt": "2026-12-31"
+            }
+          ]
+        },
+        {
+          "id": "record-form",
+          "label": "Record Form",
+          "caption": "Validated drawer generated from the Sector's FieldDef[] with R2 media picker."
+        },
+        {
+          "id": "public-output",
+          "label": "Public Output",
+          "caption": "Rendered in Astro SSR through loadPublicSector(env, slug) with zero client JS.",
+          "publicEndpoint": "/api/public/sectors/promo-banners"
+        },
+        {
+          "id": "mcp-json",
+          "label": "MCP JSON",
+          "caption": "Agents edit records through cms_patch without adding MCP tools.",
+          "mcpExample": {
+            "tool": "cms_patch",
+            "arguments": {
+              "mode": "record",
+              "slug": "promo-banners",
+              "_rev": 0,
+              "ops": [
+                {
+                  "op": "add",
+                  "path": "",
+                  "value": {
+                    "message": "Year-end restock: free delivery over Rp 500k",
+                    "href": "/catalogue",
+                    "tone": "accent",
+                    "startsAt": "2026-12-20",
+                    "endsAt": "2026-12-31"
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "d1Footprint": "Shared sektor_module_records (~0.6 KB/record)",
+      "permissions": [
+        "records:read",
+        "records:write",
+        "public:read"
+      ],
+      "tags": [
+        "promo",
+        "banner",
+        "marketing"
+      ]
+    },
+    {
+      "slug": "bookings",
+      "name": "Bookings",
+      "tagline": "Appointment and consultation requests with status triage.",
+      "description": "Collect booking requests (service, preferred date and time, contact details) and triage them through new, confirmed and done. Pairs with Webhooks Automation to notify a calendar or chat tool.",
+      "version": "1.0.0",
+      "sektorCompat": ">=2.2.0 <3.0.0",
+      "sha256": "ed25b234d931066b50d10ab6fa76d9e1725b688672621d039d63df9a764b7aae",
+      "tier": "runtime",
+      "category": "lead-gen",
+      "icon": "CalendarCheck",
+      "author": "Sektor Core",
+      "license": "MIT OR Apache-2.0",
+      "verified": true,
+      "featured": false,
+      "viewMode": "inbox",
+      "publicApi": false,
+      "fields": [
+        {
+          "key": "name",
+          "label": "Name",
+          "type": "text",
+          "required": true,
+          "max": 120
+        },
+        {
+          "key": "email",
+          "label": "Email",
+          "type": "text",
+          "required": true,
+          "max": 254
+        },
+        {
+          "key": "service",
+          "label": "Service",
+          "type": "text",
+          "max": 120
+        },
+        {
+          "key": "date",
+          "label": "Preferred date",
+          "type": "text",
+          "max": 32
+        },
+        {
+          "key": "time",
+          "label": "Preferred time",
+          "type": "text",
+          "max": 16
+        },
+        {
+          "key": "status",
+          "label": "Status",
+          "type": "select",
+          "options": [
+            {
+              "value": "new",
+              "label": "New"
+            },
+            {
+              "value": "confirmed",
+              "label": "Confirmed"
+            },
+            {
+              "value": "done",
+              "label": "Done"
+            }
+          ],
+          "default": "new"
+        },
+        {
+          "key": "notes",
+          "label": "Notes",
+          "type": "textarea",
+          "max": 2000
+        }
+      ],
+      "defaultConfig": {
+        "slotMinutes": 30
+      },
+      "features": [
+        "Inbox view with new, confirmed and done states",
+        "Service, date and time fields",
+        "Webhook-ready for calendar sync",
+        "Private by default: no public feed"
+      ],
+      "changelog": [
+        {
+          "version": "1.0.0",
+          "date": "2026-12-23",
+          "notes": [
+            "Initial production release for Sektor v2.2.0."
+          ]
+        }
+      ],
+      "previewScreens": [
+        {
+          "id": "admin-table",
+          "label": "Admin Table",
+          "caption": "Typed admin table with inline edit, search and status.",
+          "sampleRecords": [
+            {
+              "name": "Rina S.",
+              "email": "rina@example.com",
+              "service": "Fleet consultation",
+              "date": "2027-01-06",
+              "time": "10:00",
+              "status": "new"
+            }
+          ]
+        },
+        {
+          "id": "record-form",
+          "label": "Record Form",
+          "caption": "Validated drawer generated from the Sector's FieldDef[] with R2 media picker."
+        },
+        {
+          "id": "mcp-json",
+          "label": "MCP JSON",
+          "caption": "Agents edit records through cms_patch without adding MCP tools.",
+          "mcpExample": {
+            "tool": "cms_patch",
+            "arguments": {
+              "mode": "record",
+              "slug": "bookings",
+              "_rev": 0,
+              "ops": [
+                {
+                  "op": "add",
+                  "path": "",
+                  "value": {
+                    "name": "Rina S.",
+                    "email": "rina@example.com",
+                    "service": "Fleet consultation",
+                    "date": "2027-01-06",
+                    "time": "10:00",
+                    "status": "new"
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "d1Footprint": "Shared sektor_module_records (~0.6 KB/record)",
+      "permissions": [
+        "records:read",
+        "records:write"
+      ],
+      "tags": [
+        "bookings",
+        "appointments",
+        "inbox"
+      ]
+    },
+    {
+      "slug": "spec-matrices",
+      "name": "Spec Matrices",
+      "tagline": "Comparison tables of products or plans by attribute.",
+      "description": "Define rows (products or plans) and attribute columns once, then render them as a responsive comparison table on any page. Ideal for size charts, plan comparisons and technical datasheets.",
+      "version": "1.0.0",
+      "sektorCompat": ">=2.2.0 <3.0.0",
+      "sha256": "3b03b617728f007eacc45c0be2f20278582e90a4795b226680eebd2970ab6ac9",
+      "tier": "runtime",
+      "category": "commerce",
+      "icon": "Table2",
+      "author": "Sektor Core",
+      "license": "MIT OR Apache-2.0",
+      "verified": true,
+      "featured": false,
+      "viewMode": "table",
+      "publicApi": true,
+      "fields": [
+        {
+          "key": "item",
+          "label": "Item",
+          "type": "text",
+          "required": true,
+          "max": 120
+        },
+        {
+          "key": "group",
+          "label": "Group",
+          "type": "text",
+          "max": 80
+        },
+        {
+          "key": "attribute",
+          "label": "Attribute",
+          "type": "text",
+          "required": true,
+          "max": 80
+        },
+        {
+          "key": "value",
+          "label": "Value",
+          "type": "text",
+          "required": true,
+          "max": 160
+        },
+        {
+          "key": "highlight",
+          "label": "Highlight",
+          "type": "boolean",
+          "default": false
+        }
+      ],
+      "defaultConfig": {},
+      "features": [
+        "Row/attribute model renders any comparison",
+        "Groups for sectioned tables",
+        "Highlight winning cells",
+        "Feeds the comparison-table Tier A primitive"
+      ],
+      "changelog": [
+        {
+          "version": "1.0.0",
+          "date": "2026-12-23",
+          "notes": [
+            "Initial production release for Sektor v2.2.0."
+          ]
+        }
+      ],
+      "previewScreens": [
+        {
+          "id": "admin-table",
+          "label": "Admin Table",
+          "caption": "Typed admin table with inline edit, search and status.",
+          "sampleRecords": [
+            {
+              "item": "Starter",
+              "group": "Plans",
+              "attribute": "Sites",
+              "value": "1",
+              "highlight": false
+            },
+            {
+              "item": "Pro",
+              "group": "Plans",
+              "attribute": "Sites",
+              "value": "Unlimited",
+              "highlight": true
+            }
+          ]
+        },
+        {
+          "id": "record-form",
+          "label": "Record Form",
+          "caption": "Validated drawer generated from the Sector's FieldDef[] with R2 media picker."
+        },
+        {
+          "id": "public-output",
+          "label": "Public Output",
+          "caption": "Rendered in Astro SSR through loadPublicSector(env, slug) with zero client JS.",
+          "publicEndpoint": "/api/public/sectors/spec-matrices"
+        },
+        {
+          "id": "mcp-json",
+          "label": "MCP JSON",
+          "caption": "Agents edit records through cms_patch without adding MCP tools.",
+          "mcpExample": {
+            "tool": "cms_patch",
+            "arguments": {
+              "mode": "record",
+              "slug": "spec-matrices",
+              "_rev": 0,
+              "ops": [
+                {
+                  "op": "add",
+                  "path": "",
+                  "value": {
+                    "item": "Starter",
+                    "group": "Plans",
+                    "attribute": "Sites",
+                    "value": "1",
+                    "highlight": false
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "d1Footprint": "Shared sektor_module_records (~0.6 KB/record)",
+      "permissions": [
+        "records:read",
+        "records:write",
+        "public:read"
+      ],
+      "tags": [
+        "specs",
+        "comparison",
+        "datasheet"
+      ]
+    },
+    {
+      "slug": "team-authors",
+      "name": "Team & Authors",
+      "tagline": "Team members and blog authors with bios and avatars.",
+      "description": "Keep people in one place: name, role, bio, avatar and links. Blog posts can credit authors by slug, and the About page can render the team grid from the public feed.",
+      "version": "1.0.0",
+      "sektorCompat": ">=2.2.0 <3.0.0",
+      "sha256": "ee54e49c50b711df075f57d185f22dfa0df3b47422e2b96592321f697e96857a",
+      "tier": "runtime",
+      "category": "content",
+      "icon": "Users",
+      "author": "Sektor Core",
+      "license": "MIT OR Apache-2.0",
+      "verified": true,
+      "featured": false,
+      "viewMode": "cards",
+      "publicApi": true,
+      "fields": [
+        {
+          "key": "name",
+          "label": "Name",
+          "type": "text",
+          "required": true,
+          "max": 80
+        },
+        {
+          "key": "slug",
+          "label": "Slug",
+          "type": "text",
+          "required": true,
+          "max": 64
+        },
+        {
+          "key": "role",
+          "label": "Role",
+          "type": "text",
+          "max": 80
+        },
+        {
+          "key": "bio",
+          "label": "Bio",
+          "type": "textarea",
+          "max": 600
+        },
+        {
+          "key": "avatar",
+          "label": "Avatar",
+          "type": "media"
+        },
+        {
+          "key": "link",
+          "label": "Profile link",
+          "type": "url"
+        }
+      ],
+      "defaultConfig": {},
+      "features": [
+        "Avatars from the R2 media library",
+        "Author slugs for blog credits",
+        "Public team grid feed",
+        "Ordered by update time or manual order"
+      ],
+      "changelog": [
+        {
+          "version": "1.0.0",
+          "date": "2026-12-23",
+          "notes": [
+            "Initial production release for Sektor v2.2.0."
+          ]
+        }
+      ],
+      "previewScreens": [
+        {
+          "id": "admin-table",
+          "label": "Admin Table",
+          "caption": "Typed admin table with inline edit, search and status.",
+          "sampleRecords": [
+            {
+              "name": "Josef Yang",
+              "slug": "josef",
+              "role": "Founder",
+              "bio": "Builds Sektor."
+            }
+          ]
+        },
+        {
+          "id": "record-form",
+          "label": "Record Form",
+          "caption": "Validated drawer generated from the Sector's FieldDef[] with R2 media picker."
+        },
+        {
+          "id": "public-output",
+          "label": "Public Output",
+          "caption": "Rendered in Astro SSR through loadPublicSector(env, slug) with zero client JS.",
+          "publicEndpoint": "/api/public/sectors/team-authors"
+        },
+        {
+          "id": "mcp-json",
+          "label": "MCP JSON",
+          "caption": "Agents edit records through cms_patch without adding MCP tools.",
+          "mcpExample": {
+            "tool": "cms_patch",
+            "arguments": {
+              "mode": "record",
+              "slug": "team-authors",
+              "_rev": 0,
+              "ops": [
+                {
+                  "op": "add",
+                  "path": "",
+                  "value": {
+                    "name": "Josef Yang",
+                    "slug": "josef",
+                    "role": "Founder",
+                    "bio": "Builds Sektor."
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "d1Footprint": "Shared sektor_module_records (~0.6 KB/record)",
+      "permissions": [
+        "records:read",
+        "records:write",
+        "public:read"
+      ],
+      "tags": [
+        "team",
+        "authors",
+        "about"
+      ]
+    },
+    {
+      "slug": "downloads-hub",
+      "name": "Downloads Hub",
+      "tagline": "Brochures, datasheets and manuals with version labels.",
+      "description": "Publish downloadable files (PDF brochures, datasheets, manuals) with a title, category, version label and file size. Files live in R2 through the media library; the hub just organises them.",
+      "version": "1.0.0",
+      "sektorCompat": ">=2.2.0 <3.0.0",
+      "sha256": "88699696f57a760b184b7e605e5422bec7738a09d092440a36b631542919fb43",
+      "tier": "runtime",
+      "category": "content",
+      "icon": "Download",
+      "author": "Sektor Core",
+      "license": "MIT OR Apache-2.0",
+      "verified": true,
+      "featured": false,
+      "viewMode": "table",
+      "publicApi": true,
+      "fields": [
+        {
+          "key": "title",
+          "label": "Title",
+          "type": "text",
+          "required": true,
+          "max": 140
+        },
+        {
+          "key": "category",
+          "label": "Category",
+          "type": "text",
+          "max": 80
+        },
+        {
+          "key": "file",
+          "label": "File",
+          "type": "media",
+          "required": true
+        },
+        {
+          "key": "version",
+          "label": "Version",
+          "type": "text",
+          "max": 24
+        },
+        {
+          "key": "sizeLabel",
+          "label": "Size label",
+          "type": "text",
+          "max": 24
+        }
+      ],
+      "defaultConfig": {},
+      "features": [
+        "R2-backed files via the media library",
+        "Categories and version labels",
+        "Public feed for a downloads page",
+        "Agents can add files through cms_patch"
+      ],
+      "changelog": [
+        {
+          "version": "1.0.0",
+          "date": "2026-12-23",
+          "notes": [
+            "Initial production release for Sektor v2.2.0."
+          ]
+        }
+      ],
+      "previewScreens": [
+        {
+          "id": "admin-table",
+          "label": "Admin Table",
+          "caption": "Typed admin table with inline edit, search and status.",
+          "sampleRecords": [
+            {
+              "title": "2027 Product Catalogue",
+              "category": "Brochures",
+              "version": "v1",
+              "sizeLabel": "4.2 MB"
+            }
+          ]
+        },
+        {
+          "id": "record-form",
+          "label": "Record Form",
+          "caption": "Validated drawer generated from the Sector's FieldDef[] with R2 media picker."
+        },
+        {
+          "id": "public-output",
+          "label": "Public Output",
+          "caption": "Rendered in Astro SSR through loadPublicSector(env, slug) with zero client JS.",
+          "publicEndpoint": "/api/public/sectors/downloads-hub"
+        },
+        {
+          "id": "mcp-json",
+          "label": "MCP JSON",
+          "caption": "Agents edit records through cms_patch without adding MCP tools.",
+          "mcpExample": {
+            "tool": "cms_patch",
+            "arguments": {
+              "mode": "record",
+              "slug": "downloads-hub",
+              "_rev": 0,
+              "ops": [
+                {
+                  "op": "add",
+                  "path": "",
+                  "value": {
+                    "title": "2027 Product Catalogue",
+                    "category": "Brochures",
+                    "version": "v1",
+                    "sizeLabel": "4.2 MB"
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "d1Footprint": "Shared sektor_module_records (~0.6 KB/record)",
+      "permissions": [
+        "records:read",
+        "records:write",
+        "public:read"
+      ],
+      "tags": [
+        "downloads",
+        "files",
+        "datasheets"
+      ]
+    },
+    {
+      "slug": "changelog-press",
+      "name": "Changelog & Press",
+      "tagline": "Release notes and press mentions on one dated timeline.",
+      "description": "A dated timeline for product updates and press coverage. Each entry has a type (release or press), title, summary and optional link, rendered newest first.",
+      "version": "1.0.0",
+      "sektorCompat": ">=2.2.0 <3.0.0",
+      "sha256": "2c51315d67a7d8d1489e5d1ea112e81e407f1ac0241d537535518cb16492038c",
+      "tier": "runtime",
+      "category": "content",
+      "icon": "Newspaper",
+      "author": "Sektor Core",
+      "license": "MIT OR Apache-2.0",
+      "verified": true,
+      "featured": false,
+      "viewMode": "table",
+      "publicApi": true,
+      "fields": [
+        {
+          "key": "date",
+          "label": "Date",
+          "type": "text",
+          "required": true,
+          "max": 32
+        },
+        {
+          "key": "kind",
+          "label": "Type",
+          "type": "select",
+          "options": [
+            {
+              "value": "release",
+              "label": "Release"
+            },
+            {
+              "value": "press",
+              "label": "Press"
+            }
+          ],
+          "default": "release"
+        },
+        {
+          "key": "title",
+          "label": "Title",
+          "type": "text",
+          "required": true,
+          "max": 140
+        },
+        {
+          "key": "summary",
+          "label": "Summary",
+          "type": "textarea",
+          "max": 600
+        },
+        {
+          "key": "link",
+          "label": "Link",
+          "type": "url"
+        }
+      ],
+      "defaultConfig": {},
+      "features": [
+        "Release and press entries on one timeline",
+        "Newest-first public feed",
+        "Optional outbound links",
+        "Fits the rich-markdown primitive"
+      ],
+      "changelog": [
+        {
+          "version": "1.0.0",
+          "date": "2026-12-23",
+          "notes": [
+            "Initial production release for Sektor v2.2.0."
+          ]
+        }
+      ],
+      "previewScreens": [
+        {
+          "id": "admin-table",
+          "label": "Admin Table",
+          "caption": "Typed admin table with inline edit, search and status.",
+          "sampleRecords": [
+            {
+              "date": "2026-12-23",
+              "kind": "release",
+              "title": "Sektor 2.2.0",
+              "summary": "Operator, 18 Sectors and multi-language."
+            }
+          ]
+        },
+        {
+          "id": "record-form",
+          "label": "Record Form",
+          "caption": "Validated drawer generated from the Sector's FieldDef[] with R2 media picker."
+        },
+        {
+          "id": "public-output",
+          "label": "Public Output",
+          "caption": "Rendered in Astro SSR through loadPublicSector(env, slug) with zero client JS.",
+          "publicEndpoint": "/api/public/sectors/changelog-press"
+        },
+        {
+          "id": "mcp-json",
+          "label": "MCP JSON",
+          "caption": "Agents edit records through cms_patch without adding MCP tools.",
+          "mcpExample": {
+            "tool": "cms_patch",
+            "arguments": {
+              "mode": "record",
+              "slug": "changelog-press",
+              "_rev": 0,
+              "ops": [
+                {
+                  "op": "add",
+                  "path": "",
+                  "value": {
+                    "date": "2026-12-23",
+                    "kind": "release",
+                    "title": "Sektor 2.2.0",
+                    "summary": "Operator, 18 Sectors and multi-language."
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "d1Footprint": "Shared sektor_module_records (~0.6 KB/record)",
+      "permissions": [
+        "records:read",
+        "records:write",
+        "public:read"
+      ],
+      "tags": [
+        "changelog",
+        "press",
+        "news"
+      ]
+    },
+    {
+      "slug": "case-studies",
+      "name": "Case Studies",
+      "tagline": "Customer stories with challenge, solution and measured results.",
+      "description": "Structured case studies: client, industry, challenge, solution, a headline result metric and a cover image. Renders as cards and full story pages.",
+      "version": "1.0.0",
+      "sektorCompat": ">=2.2.0 <3.0.0",
+      "sha256": "91c8b9357858de5f6aed96553c3fa77ad082689438968795bacd591e1c13a682",
+      "tier": "runtime",
+      "category": "content",
+      "icon": "Briefcase",
+      "author": "Sektor Core",
+      "license": "MIT OR Apache-2.0",
+      "verified": true,
+      "featured": false,
+      "viewMode": "cards",
+      "publicApi": true,
+      "fields": [
+        {
+          "key": "client",
+          "label": "Client",
+          "type": "text",
+          "required": true,
+          "max": 120
+        },
+        {
+          "key": "industry",
+          "label": "Industry",
+          "type": "text",
+          "max": 80
+        },
+        {
+          "key": "challenge",
+          "label": "Challenge",
+          "type": "textarea",
+          "max": 1200
+        },
+        {
+          "key": "solution",
+          "label": "Solution",
+          "type": "textarea",
+          "max": 1200
+        },
+        {
+          "key": "metric",
+          "label": "Headline result",
+          "type": "text",
+          "max": 80
+        },
+        {
+          "key": "cover",
+          "label": "Cover",
+          "type": "media"
+        }
+      ],
+      "defaultConfig": {},
+      "features": [
+        "Challenge, solution, result structure",
+        "Headline metric for cards",
+        "Cover images from R2",
+        "Public feed for a work page"
+      ],
+      "changelog": [
+        {
+          "version": "1.0.0",
+          "date": "2026-12-23",
+          "notes": [
+            "Initial production release for Sektor v2.2.0."
+          ]
+        }
+      ],
+      "previewScreens": [
+        {
+          "id": "admin-table",
+          "label": "Admin Table",
+          "caption": "Typed admin table with inline edit, search and status.",
+          "sampleRecords": [
+            {
+              "client": "Green Fleet Co.",
+              "industry": "Transport",
+              "metric": "-38% downtime"
+            }
+          ]
+        },
+        {
+          "id": "record-form",
+          "label": "Record Form",
+          "caption": "Validated drawer generated from the Sector's FieldDef[] with R2 media picker."
+        },
+        {
+          "id": "public-output",
+          "label": "Public Output",
+          "caption": "Rendered in Astro SSR through loadPublicSector(env, slug) with zero client JS.",
+          "publicEndpoint": "/api/public/sectors/case-studies"
+        },
+        {
+          "id": "mcp-json",
+          "label": "MCP JSON",
+          "caption": "Agents edit records through cms_patch without adding MCP tools.",
+          "mcpExample": {
+            "tool": "cms_patch",
+            "arguments": {
+              "mode": "record",
+              "slug": "case-studies",
+              "_rev": 0,
+              "ops": [
+                {
+                  "op": "add",
+                  "path": "",
+                  "value": {
+                    "client": "Green Fleet Co.",
+                    "industry": "Transport",
+                    "metric": "-38% downtime"
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "d1Footprint": "Shared sektor_module_records (~0.6 KB/record)",
+      "permissions": [
+        "records:read",
+        "records:write",
+        "public:read"
+      ],
+      "tags": [
+        "case-studies",
+        "portfolio",
+        "proof"
+      ]
+    },
+    {
+      "slug": "events-calendar",
+      "name": "Events Calendar",
+      "tagline": "Upcoming events with venue, date and registration link.",
+      "description": "List upcoming events, workshops and launches with start date, venue, city and a registration link. Past events drop out of the public feed automatically.",
+      "version": "1.0.0",
+      "sektorCompat": ">=2.2.0 <3.0.0",
+      "sha256": "91ba33aa9d8d7fe4a7a21d1d143612c2da24bf03bb12bfb824946ae7942c14d0",
+      "tier": "runtime",
+      "category": "content",
+      "icon": "CalendarDays",
+      "author": "Sektor Core",
+      "license": "MIT OR Apache-2.0",
+      "verified": true,
+      "featured": false,
+      "viewMode": "cards",
+      "publicApi": true,
+      "fields": [
+        {
+          "key": "title",
+          "label": "Title",
+          "type": "text",
+          "required": true,
+          "max": 140
+        },
+        {
+          "key": "startsAt",
+          "label": "Starts",
+          "type": "text",
+          "required": true,
+          "max": 32
+        },
+        {
+          "key": "venue",
+          "label": "Venue",
+          "type": "text",
+          "max": 120
+        },
+        {
+          "key": "city",
+          "label": "City",
+          "type": "text",
+          "max": 80
+        },
+        {
+          "key": "registerUrl",
+          "label": "Registration link",
+          "type": "url"
+        },
+        {
+          "key": "summary",
+          "label": "Summary",
+          "type": "textarea",
+          "max": 600
+        }
+      ],
+      "defaultConfig": {
+        "hidePast": true
+      },
+      "features": [
+        "Past events hidden automatically",
+        "Venue and city fields",
+        "Registration links",
+        "Card view in admin and public"
+      ],
+      "changelog": [
+        {
+          "version": "1.0.0",
+          "date": "2026-12-23",
+          "notes": [
+            "Initial production release for Sektor v2.2.0."
+          ]
+        }
+      ],
+      "previewScreens": [
+        {
+          "id": "admin-table",
+          "label": "Admin Table",
+          "caption": "Typed admin table with inline edit, search and status.",
+          "sampleRecords": [
+            {
+              "title": "Workshop: Agents that edit your site",
+              "startsAt": "2027-02-12",
+              "venue": "Kairos HQ",
+              "city": "Jakarta"
+            }
+          ]
+        },
+        {
+          "id": "record-form",
+          "label": "Record Form",
+          "caption": "Validated drawer generated from the Sector's FieldDef[] with R2 media picker."
+        },
+        {
+          "id": "public-output",
+          "label": "Public Output",
+          "caption": "Rendered in Astro SSR through loadPublicSector(env, slug) with zero client JS.",
+          "publicEndpoint": "/api/public/sectors/events-calendar"
+        },
+        {
+          "id": "mcp-json",
+          "label": "MCP JSON",
+          "caption": "Agents edit records through cms_patch without adding MCP tools.",
+          "mcpExample": {
+            "tool": "cms_patch",
+            "arguments": {
+              "mode": "record",
+              "slug": "events-calendar",
+              "_rev": 0,
+              "ops": [
+                {
+                  "op": "add",
+                  "path": "",
+                  "value": {
+                    "title": "Workshop: Agents that edit your site",
+                    "startsAt": "2027-02-12",
+                    "venue": "Kairos HQ",
+                    "city": "Jakarta"
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "d1Footprint": "Shared sektor_module_records (~0.6 KB/record)",
+      "permissions": [
+        "records:read",
+        "records:write",
+        "public:read"
+      ],
+      "tags": [
+        "events",
+        "calendar",
+        "workshops"
+      ]
+    },
+    {
+      "slug": "legal-policies",
+      "name": "Legal & Policies",
+      "tagline": "Privacy, terms and returns policies with versions and effective dates.",
+      "description": "Keep legal documents versioned with an effective date and Markdown body, so the public site always shows the current policy and editors can see what changed.",
+      "version": "1.0.0",
+      "sektorCompat": ">=2.2.0 <3.0.0",
+      "sha256": "f2a31ff5d723cd85cd887479e0bc734a7e2ae1b17987bce8dc4e49662987650a",
+      "tier": "runtime",
+      "category": "content",
+      "icon": "Scale",
+      "author": "Sektor Core",
+      "license": "MIT OR Apache-2.0",
+      "verified": true,
+      "featured": false,
+      "viewMode": "table",
+      "publicApi": true,
+      "fields": [
+        {
+          "key": "title",
+          "label": "Title",
+          "type": "text",
+          "required": true,
+          "max": 140
+        },
+        {
+          "key": "slug",
+          "label": "Slug",
+          "type": "text",
+          "required": true,
+          "max": 64
+        },
+        {
+          "key": "effectiveDate",
+          "label": "Effective date",
+          "type": "text",
+          "max": 32
+        },
+        {
+          "key": "version",
+          "label": "Version",
+          "type": "text",
+          "max": 24
+        },
+        {
+          "key": "body",
+          "label": "Body (Markdown)",
+          "type": "markdown",
+          "required": true,
+          "max": 60000
+        }
+      ],
+      "defaultConfig": {},
+      "features": [
+        "Markdown bodies with version labels",
+        "Effective dates",
+        "Public feed for /legal pages",
+        "Revision-friendly through records history"
+      ],
+      "changelog": [
+        {
+          "version": "1.0.0",
+          "date": "2026-12-23",
+          "notes": [
+            "Initial production release for Sektor v2.2.0."
+          ]
+        }
+      ],
+      "previewScreens": [
+        {
+          "id": "admin-table",
+          "label": "Admin Table",
+          "caption": "Typed admin table with inline edit, search and status.",
+          "sampleRecords": [
+            {
+              "title": "Privacy Policy",
+              "slug": "privacy",
+              "effectiveDate": "2027-01-01",
+              "version": "3"
+            }
+          ]
+        },
+        {
+          "id": "record-form",
+          "label": "Record Form",
+          "caption": "Validated drawer generated from the Sector's FieldDef[] with R2 media picker."
+        },
+        {
+          "id": "public-output",
+          "label": "Public Output",
+          "caption": "Rendered in Astro SSR through loadPublicSector(env, slug) with zero client JS.",
+          "publicEndpoint": "/api/public/sectors/legal-policies"
+        },
+        {
+          "id": "mcp-json",
+          "label": "MCP JSON",
+          "caption": "Agents edit records through cms_patch without adding MCP tools.",
+          "mcpExample": {
+            "tool": "cms_patch",
+            "arguments": {
+              "mode": "record",
+              "slug": "legal-policies",
+              "_rev": 0,
+              "ops": [
+                {
+                  "op": "add",
+                  "path": "",
+                  "value": {
+                    "title": "Privacy Policy",
+                    "slug": "privacy",
+                    "effectiveDate": "2027-01-01",
+                    "version": "3"
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "d1Footprint": "Shared sektor_module_records (~0.6 KB/record)",
+      "permissions": [
+        "records:read",
+        "records:write",
+        "public:read"
+      ],
+      "tags": [
+        "legal",
+        "privacy",
+        "terms"
+      ]
+    },
+    {
+      "slug": "next-pass",
+      "name": "Next Pass",
+      "tagline": "One shared backlog for your site's next version, from friction report to coding-agent brief.",
+      "description": "Everyone in the admin can file a friction point or a fix they worked out with their own AI. Reviewers triage, rank and target a version; maintainers export a ready-to-paste brief for Claude Code, Codex or any coding agent, then mark items shipped. Works with or without GitHub.",
+      "version": "1.0.0",
+      "sektorCompat": ">=2.4.0 <3.0.0",
+      "sha256": "8c1c1c2194571bef33e94557f8f75bae9bfab32e37ba5c8a0cca9446482482e1",
+      "tier": "code",
+      "category": "operations",
+      "icon": "ClipboardList",
+      "author": "Sektor Core",
+      "license": "MIT OR Apache-2.0",
+      "verified": true,
+      "featured": true,
+      "viewMode": "inbox",
+      "publicApi": false,
+      "fields": [
+        {
+          "key": "title",
+          "label": "Title",
+          "type": "text",
+          "required": true,
+          "max": 140
+        },
+        {
+          "key": "severity",
+          "label": "Severity",
+          "type": "text",
+          "max": 20
+        },
+        {
+          "key": "status",
+          "label": "Status",
+          "type": "text",
+          "max": 20
+        }
+      ],
+      "defaultConfig": {
+        "dailyLimit": 20
+      },
+      "features": [
+        "File friction, bugs, ideas and proposed fixes from any admin screen",
+        "Duplicate check as you type, votes and threaded discussion",
+        "Reviewer triage, drag-free ranking and target versions",
+        "One-click coding-agent brief built from accepted items and the version plan"
+      ],
+      "changelog": [
+        {
+          "version": "1.0.0",
+          "date": "2026-12-25",
+          "notes": [
+            "Initial release for Sektor v2.4.0."
+          ]
+        }
+      ],
+      "previewScreens": [
+        {
+          "id": "admin-table",
+          "label": "Admin Table",
+          "caption": "Inbox, Accepted and Done lanes with severity and votes.",
+          "sampleRecords": [
+            {
+              "title": "Save button hidden by the phone keyboard",
+              "severity": "high",
+              "status": "accepted"
+            },
+            {
+              "title": "Let editors schedule blog posts",
+              "severity": "medium",
+              "status": "new"
+            }
+          ]
+        },
+        {
+          "id": "record-form",
+          "label": "Record Form",
+          "caption": "File sheet with duplicate suggestions and a proposed-fix box."
+        },
+        {
+          "id": "mcp-json",
+          "label": "MCP JSON",
+          "caption": "Outside agents file items through cms_memory without new MCP tools.",
+          "mcpExample": {
+            "tool": "cms_memory",
+            "arguments": {
+              "action": "backlog_submit",
+              "title": "Save button hidden by the phone keyboard"
+            }
+          }
+        }
+      ],
+      "d1Footprint": "sektor_np_items + votes, comments, plans, briefs (~2 KB/item)",
+      "permissions": [
+        "backlog:write"
+      ],
+      "tags": [
+        "backlog",
+        "feedback",
+        "roadmap",
+        "agents"
       ]
     }
   ]

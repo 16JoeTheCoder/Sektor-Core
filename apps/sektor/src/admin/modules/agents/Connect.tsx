@@ -11,6 +11,10 @@ import { Badge, Button, CopyButton, Empty, ErrorState, Field, IconButton, JsonVi
 const SCOPES: Record<TokenScope, { label: string; detail: string }> = {
   "mcp:tools:sektor": { label: "Agent tools", detail: "The five MCP tools" },
   "admin:write": { label: "Admin API", detail: "Every content route. Users and tokens stay off limits" },
+  "repo:read": { label: "Repo read", detail: "Read the repo tree and files (secrets always blocked)" },
+  "repo:write": { label: "Repo write", detail: "Commit through the guarded repo API" },
+  "backlog:write": { label: "Next Pass", detail: "File and discuss items in the shared next-version backlog" },
+  "kb:read": { label: "Knowledge search", detail: "Search what the site knows (organisation scope only)" },
 };
 type Client = "claude" | "antigravity" | "codex" | "opencode";
 const json = (value: unknown) => JSON.stringify(value, null, 2);

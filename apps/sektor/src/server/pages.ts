@@ -8,6 +8,7 @@ import {
 } from "@sektor/core";
 import { bumpVersion, loadContext, now, parse, rows, type PageRow, type SiteContext } from "./db";
 import { ApiException, notFound, readBody, reply, type AppEnv } from "./http";
+import { emitAfter } from "./events";
 
 const RESERVED = new Set(["admin", "api", "mcp", "media", "blog", "images", "assets", "preview", "llms", "fonts"]);
 
@@ -211,6 +212,7 @@ export function registerPages(app: Hono<AppEnv>): void {
     assertRev(row.rev, body._rev);
     const detail = await savePage(c.env, ctx, { before: row, slug, content: draftOf(row), publish: true, kind: "publish", author: c.get("principal").label });
     c.set("audit", { action: "page.publish", target: `page:${slug}` });
+    emitAfter(c, "page.published", { slug, title: detail.title, rev: detail._rev });
     return reply(c, "POST /api/pages/:slug/publish", detail);
   });
 

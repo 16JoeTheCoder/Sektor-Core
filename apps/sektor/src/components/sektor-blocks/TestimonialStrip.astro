@@ -1,0 +1,27 @@
+---
+import { media, records, resolveFactsText, rootAttrs, textHook, type SectionProps } from "../props";
+
+type Props = SectionProps;
+const { section, facts, index, edit } = Astro.props;
+const p = section.props;
+const f = textHook(edit);
+const t = (v: unknown) => resolveFactsText(v, facts);
+const quotes = records(p.quotes).map((q) => ({ quote: t(q.quote), name: t(q.name), role: t(q.role), avatar: media(q.avatar) }));
+const Title = index === 0 ? "h1" : "h2";
+---
+<section {...rootAttrs(section, edit)} class="sb sb-quotes">
+  <div class="sb-wrap">
+    {p.title && <Title class="sb-h2" {...f("/title")}>{t(p.title)}</Title>}
+    <ul class="sb-quotes-row" role="list">
+      {quotes.map((q, i) => (
+        <li class="sb-quote" style={`--i:${i}`}>
+          <blockquote {...f(`/quotes/${i}/quote`)}>{q.quote}</blockquote>
+          <p class="sb-quote-by">
+            {q.avatar && <img src={q.avatar.url} alt="" width="36" height="36" loading="lazy" decoding="async" />}
+            <span><strong {...f(`/quotes/${i}/name`)}>{q.name}</strong>{q.role && <Fragment>{" "}<span class="sb-label" {...f(`/quotes/${i}/role`)}>{q.role}</span></Fragment>}</span>
+          </p>
+        </li>
+      ))}
+    </ul>
+  </div>
+</section>

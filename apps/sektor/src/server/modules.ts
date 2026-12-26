@@ -9,6 +9,7 @@ import {
 import { bumpVersion, guard, newId, now, parse, rows } from "./db";
 import { ApiException, notFound, readBody, reply, type AppEnv } from "./http";
 import { assertRev } from "./pages";
+import { emitAfter } from "./events";
 
 interface ModuleRow {
   slug: string; id: string; label: string; icon: string; grp: ModuleManifest["group"]; enabled: number; sort_order: number; built_in: number; fields: string; config: string; records: number;
@@ -171,6 +172,7 @@ export function registerModules(app: Hono<AppEnv>): void {
     const module = await getCustomModule(c.env, c.req.param("slug"));
     const record = await writeRecord(c.env, module, null, body);
     c.set("audit", { action: "record.create", target: `module:${module.slug}/${record.id}`, keys: body });
+    emitAfter(c, "record.written", { sector: module.slug, id: record.id, action: "create" });
     return reply(c, "POST /api/modules/:slug/records", record, 201);
   });
 
@@ -182,6 +184,7 @@ export function registerModules(app: Hono<AppEnv>): void {
     assertRev(before._rev, body._rev);
     const record = await writeRecord(c.env, module, before, { data: body.data ?? before.data, status: body.status ?? before.status });
     c.set("audit", { action: "record.save", target: `module:${slug}/${id}`, keys: body });
+    emitAfter(c, "record.written", { sector: slug, id, action: "update" });
     return reply(c, "PUT /api/modules/:slug/records/:id", record);
   });
 

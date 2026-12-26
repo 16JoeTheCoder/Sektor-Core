@@ -1,7 +1,7 @@
 {
-  "$comment": "Core-vs-site upgrade boundary for Sektor. Auto-upgrades only touch corePaths and never overwrite siteOwnedPaths.",
+  "$comment": "Core-vs-site upgrade boundary for Sektor. Auto-upgrades replace corePaths from the upstream tag, never overwrite siteOwnedPaths, and copy seedIfMissingPaths only into sites that do not have them yet. props.ts, markdown.ts and SectionList.astro stay outside both lists.",
   "schemaVersion": 1,
-  "version": "2.1.0",
+  "version": "2.4.0",
   "corePaths": [
     "packages/core/**",
     "packages/cli/**",
@@ -9,6 +9,19 @@
     "apps/sektor/src/admin/**",
     "apps/sektor/src/styles/admin.css",
     "apps/sektor/src/db/schema.sql",
+    "apps/sektor/src/worker.ts",
+    "apps/sektor/src/components/Actions.astro",
+    "apps/sektor/src/components/Icon.astro",
+    "apps/sektor/src/components/icons.ts",
+    "apps/sektor/src/components/Picture.astro",
+    "apps/sektor/src/components/sektor-blocks/**",
+    "apps/sektor/src/sectors/server-registry.ts",
+    "apps/sektor/src/sectors/admin-registry.ts",
+    "apps/sektor/src/sectors/lead-forms/**",
+    "apps/sektor/src/sectors/stock-manager/**",
+    "apps/sektor/src/sectors/redirects-manager/**",
+    "apps/sektor/src/sectors/webhooks-automation/**",
+    "apps/sektor/src/sectors/next-pass/**",
     "registry/sectors.json"
   ],
   "siteOwnedPaths": [
@@ -16,9 +29,12 @@
     "apps/sektor/sektor.seed.json",
     "apps/sektor/wrangler.jsonc",
     "apps/sektor/src/pages/**",
-    "apps/sektor/src/components/**",
     "apps/sektor/src/layouts/**",
     "apps/sektor/src/styles/site.css",
-    "apps/sektor/src/sectors/**"
+    "apps/sektor/src/components/sections/**",
+    "apps/sektor/src/sectors/custom/**"
+  ],
+  "seedIfMissingPaths": [
+    "apps/sektor/src/sectors/custom/**"
   ]
 }

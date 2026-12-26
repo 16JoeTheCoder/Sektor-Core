@@ -37,14 +37,14 @@ const ACTIONS: Command[] = [
   { id: "new-page", label: "New page", group: "Actions", href: "/admin/pages?new=1", icon: Plus, editOnly: true },
   { id: "write-post", label: "Write post", group: "Actions", href: "/admin/blog?new=1", icon: PenLine, keywords: "blog article", editOnly: true },
   { id: "upload", label: "Upload media", group: "Actions", href: "/admin/media?upload=1", icon: Upload, keywords: "image file", editOnly: true },
-  { id: "playground", label: "Run an agent tool", group: "Actions", href: "/admin/agents", icon: Bot, keywords: "mcp playground" },
+  { id: "playground", label: "Run an agent tool", group: "Actions", href: "/admin/agent/mcp", icon: Bot, keywords: "mcp playground" },
   { id: "appearance", label: "Admin appearance & themes", group: "Settings", href: "/admin/settings/appearance", icon: Palette, keywords: "theme dark light slate obsidian cobalt vellum paper" },
   { id: "versions", label: "Versions, backups & updates", group: "Settings", href: "/admin/settings/versions", icon: History, keywords: "upgrade revert r2 backup github", ownerOnly: true },
   { id: "facts", label: "Edit site facts", group: "Settings", href: "/admin/settings/facts", icon: Settings, keywords: "canonical variables" },
   { id: "theme", label: "Edit public site theme", group: "Settings", href: "/admin/settings/theme", icon: Settings, keywords: "color contrast apca font" },
   { id: "users", label: "Manage users", group: "Settings", href: "/admin/settings/users", icon: Settings, keywords: "roles password", ownerOnly: true },
-  { id: "tokens", label: "Connect an agent", group: "Settings", href: "/admin/agents/connect", icon: Settings, keywords: "token bearer claude codex", ownerOnly: true },
-  { id: "branches", label: "Review branches", group: "Settings", href: "/admin/agents/branches", icon: Settings, keywords: "merge diff" },
+  { id: "tokens", label: "Connect an agent", group: "Settings", href: "/admin/agent/mcp", icon: Settings, keywords: "token bearer claude codex", ownerOnly: true },
+  { id: "branches", label: "Review branches", group: "Settings", href: "/admin/agent/history/branches", icon: Settings, keywords: "merge diff" },
 ];
 
 /** Every typed word has to appear; matches at the start of the label rank first. */

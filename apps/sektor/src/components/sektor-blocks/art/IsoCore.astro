@@ -1,0 +1,67 @@
+---
+/**
+ * The Sektor core: an isometric stack of plates (one per layer of the Worker) with docking Sector cubes
+ * and ember data lines. Pure SVG elements, no script; plates and cubes carry classes the scroll timelines move.
+ */
+import { hash, pts, r1, rng } from "./seed";
+
+interface Props { labels?: string[]; cubes?: number; class?: string; title?: string; timeline?: string }
+const { labels = ["Edge request", "Hono API + MCP", "Astro SSR", "D1 pages + Sectors", "KV brief cache", "R2 media"], cubes = 18, class: cls = "", timeline, title = "Sektor core: one Worker stacked from edge to storage" } = Astro.props;
+const k = hash(cls + labels.join()).toString(36);
+const W = 760, H = 720, cx = 380, w = 190, h = 95, t = 16, gap = 62;
+const base = 560;
+const plates = labels.map((label, i) => {
+  const y = base - i * gap;
+  return {
+    i, label, y,
+    top: pts([[cx, y - h], [cx + w, y], [cx, y + h], [cx - w, y]]),
+    left: pts([[cx - w, y], [cx, y + h], [cx, y + h + t], [cx - w, y + t]]),
+    right: pts([[cx, y + h], [cx + w, y], [cx + w, y + t], [cx, y + h + t]]),
+    lx: cx + w + 28, ly: y - 4,
+  };
+});
+const rand = rng(1822);
+const ring = Array.from({ length: cubes }, (_, i) => {
+  const a = (i / cubes) * Math.PI * 2 + 0.2;
+  const rx = 345, ry = 160, s = 13 + rand() * 7;
+  const x = cx + Math.cos(a) * rx, y = 390 + Math.sin(a) * ry;
+  return {
+    i, x: r1(x), y: r1(y),
+    top: pts([[x, y - s / 2], [x + s, y], [x, y + s / 2], [x - s, y]]),
+    left: pts([[x - s, y], [x, y + s / 2], [x, y + s / 2 + s * 0.8], [x - s, y + s * 0.8]]),
+    right: pts([[x, y + s / 2], [x + s, y], [x + s, y + s * 0.8], [x, y + s / 2 + s * 0.8]]),
+    dx: r1((cx - x) * 0.55), dy: r1((380 - y) * 0.55),
+  };
+});
+const sparks = Array.from({ length: 46 }, () => ({ x: r1(cx - 240 + rand() * 480), y: r1(80 + rand() * 520), r: r1(0.8 + rand() * 2.2), o: r1(0.25 + rand() * 0.6) }));
+---
+<svg class:list={["sb-art sb-core", cls]} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={title}>
+  <defs>
+    <pattern id={`sb-core-dots-${k}`} width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(30) skewX(-30)"><circle cx="2" cy="2" r="1.1" fill="#FF6A3D" opacity="0.32" /></pattern>
+    <linearGradient id={`sb-core-side-${k}`} x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#25222A" /><stop offset="1" stop-color="#0F0F12" /></linearGradient>
+    <radialGradient id={`sb-core-glow-${k}`} cx="50%" cy="60%" r="50%"><stop offset="0" stop-color="#FF6A3D" stop-opacity="0.38" /><stop offset="1" stop-color="#FF6A3D" stop-opacity="0" /></radialGradient>
+  </defs>
+  <ellipse cx={cx} cy={base + 40} rx="330" ry="150" fill={`url(#sb-core-glow-${k})`} class="sb-core-glow" />
+  <g class="sb-core-ring" fill="none" stroke="#3A3540" stroke-dasharray="2 7"><ellipse cx={cx} cy="390" rx="345" ry="160" /></g>
+  <g class="sb-core-sparks">{sparks.map((s) => <circle cx={s.x} cy={s.y} r={s.r} fill="#FF8A5C" opacity={s.o} />)}</g>
+  <g class="sb-core-stack">
+    {plates.map((p) => (
+      <g class="sb-plate" style={`--i:${p.i}${timeline ? `;animation-timeline:${timeline}${p.i}` : ""}`}>
+        <polygon points={p.left} fill={`url(#sb-core-side-${k})`} />
+        <polygon points={p.right} fill="#151419" />
+        <polygon points={p.top} fill="#17161B" stroke="#FF6A3D" stroke-opacity="0.75" stroke-width="1.4" />
+        <polygon points={p.top} fill={`url(#sb-core-dots-${k})`} />
+        <line x1={cx + w} y1={p.y} x2={p.lx - 6} y2={p.ly} stroke="#FF6A3D" stroke-opacity="0.55" />
+      </g>
+    ))}
+    <line x1={cx} y1="40" x2={cx} y2={base - (labels.length - 1) * gap - h} stroke="#FF6A3D" stroke-width="2" class="sb-core-beam" />
+  </g>
+  <g class="sb-core-cubes">
+    {ring.map((c) => (
+      <g class="sb-cube" style={`--i:${c.i};--dx:${c.dx}px;--dy:${c.dy}px`}>
+        <polygon points={c.left} fill="#2A262E" /><polygon points={c.right} fill="#1B191F" /><polygon points={c.top} fill={c.i % 4 === 0 ? "#FF6A3D" : "#3A3540"} />
+      </g>
+    ))}
+  </g>
+  <g class="sb-core-labels">{plates.map((p) => <text x={p.lx} y={p.ly + 4} class="sb-core-label" style={`--i:${p.i}`}>{String(p.i + 1).padStart(2, "0")} {p.label}</text>)}</g>
+</svg>

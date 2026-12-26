@@ -6,12 +6,14 @@ import {
 } from "@sektor/core";
 import { loadContext, parse, rows, type SiteContext } from "./db";
 import { reply, type AppEnv } from "./http";
-import { TOOL_DEFINITIONS, toolListTokens } from "./mcp-tools";
+import { getToolDefinitions, toolListTokens } from "./mcp-tools";
 import { listModules, MODULES_SQL, toModule } from "./modules";
 import { listPages } from "./pages";
 import { listInstalledSectors } from "./sectors";
 import { SAMPLE_PREFIX } from "./seed";
 import { OPEN_PACKETS_SQL, toPacket } from "./telemetry";
+import { stockHealth } from "../sectors/stock-manager/store";
+import { getI18nConfig } from "./preferences";
 
 const DAY = 86_400_000;
 const WINDOW = 14;
@@ -196,11 +198,23 @@ export async function siteBrief(env: Env, ctx: SiteContext, refresh = false): Pr
     env.DB.prepare(`SELECT (SELECT COUNT(*) FROM sektor_blog_posts) AS posts, (SELECT COUNT(*) FROM sektor_media) AS media,
       (SELECT json_group_array(slug) FROM sektor_branches WHERE status = 'open') AS branches`).first<{ posts: number; media: number; branches: string }>(),
   ]);
+  const activeSectors = installedSectors.filter((sector) => sector.enabled);
+  // v2.2: stock health and languages go before the Sector list, which trims itself to the remaining budget.
+  const extras: string[] = [];
+  if (activeSectors.some((sector) => sector.slug === "stock-manager")) {
+    const { total, low } = await stockHealth(env);
+    extras.push(`Stock: ${total} SKUs, ${low.length} low${low.length ? ` (${low.slice(0, 3).map((item) => item.sku).join(", ")})` : ""}; cms_read stock, cms_patch stock_adjust`);
+  }
+  const i18n = await getI18nConfig(env);
+  if (i18n.enabled && i18n.locales.length > 1) extras.push(`Locales: ${i18n.locales.map((locale) => locale.code).join(",")} default ${i18n.defaultLocale}; localized text is {"$i18n":{"<code>":"..."}}`);
   let brief = compileBrief({
     name: ctx.manifest.site.name, tagline: ctx.manifest.site.tagline, pages, sectionTypes: ctx.manifest.sections.map((section) => section.type), facts: ctx.factMap,
-    modules: modules satisfies ModuleManifest[], posts: counts?.posts ?? 0, media: counts?.media ?? 0, themeRev: ctx.theme.rev, openBranches: parse(counts?.branches ?? "[]"),
+    // Sector modules get their own compact line below, so they are not repeated as custom modules.
+    modules: modules.filter((module) => !installedSectors.some((sector) => sector.slug === module.slug)) satisfies ModuleManifest[], posts: counts?.posts ?? 0, media: counts?.media ?? 0, themeRev: ctx.theme.rev, openBranches: parse(counts?.branches ?? "[]"),
+    // Keep room for the stock, locale and Sector lines so they are never the ones dropped.
+    reserve: estimateTokens(extras.join("\n")) + (activeSectors.length ? 60 : 0),
   });
-  const activeSectors = installedSectors.filter((sector) => sector.enabled);
+  for (const line of extras) if (estimateTokens(`${brief}\n${line}`) <= BRIEF_TOKEN_BUDGET) brief += `\n${line}`;
   if (activeSectors.length > 0) {
     const parts = activeSectors.map((sector) => `${sector.slug}(${sector.tier === "code" ? "code" : "rt"},${sector.recordCount})`);
     const fullLine = `\nSectors: ${parts.join(", ")}`;
@@ -240,7 +254,7 @@ async function agentsOverview(env: Env, origin: string): Promise<AgentsOverview>
   return {
     briefTokens: estimateTokens(brief), briefBudget: BRIEF_TOKEN_BUDGET, briefPreview: brief,
     tools: MCP_TOOLS.map((name) => ({
-      name, description: TOOL_DEFINITIONS.find((tool) => tool.name === name)?.description ?? "",
+      name, description: getToolDefinitions().find((tool) => tool.name === name)?.description ?? "",
       calls14d: sum(calls.filter((row) => row.key === name || row.key === SAMPLE_PREFIX + name).map((row) => row.count)),
     })),
     latencySpark: days.map((day) => percentile(samplesOf(calls.filter((row) => row.day === day)), 0.5)),

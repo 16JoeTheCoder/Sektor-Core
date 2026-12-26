@@ -28,6 +28,10 @@ function checkRev(current: number | undefined, sent: number, what: string): void
 
 export async function cmsPatch(env: Env, args: PatchArgs, author: string): Promise<PatchReply> {
   const ops = args.ops as JsonPatchOp[];
+  if (args.mode !== "page" && args.mode !== "theme" && args.mode !== "post" && args.mode !== "record") {
+    throw new ApiException("BAD_REQUEST", `Mode "${args.mode}" is handled by the extended patch router.`);
+  }
+  if (ops.length === 0) throw new ApiException("BAD_REQUEST", `"ops" needs at least one operation for mode "${args.mode}".`);
   const ctx = await loadContext(env);
   const label = args.label ?? "Agent edit";
   const dryRun = args.dryRun ?? false;

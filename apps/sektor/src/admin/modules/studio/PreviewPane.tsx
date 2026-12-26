@@ -1,4 +1,4 @@
-import { PREVIEW_PARAM, type FactValue, type PreviewMessage, type PreviewUpdateMessage, type SectionInstance, type ThemeTokens } from "@sektor/core";
+import { PREVIEW_PARAM, type FactValue, type InspectResultMessage, type PreviewMessage, type PreviewUpdateMessage, type SectionInstance, type TargetPickedMessage, type ThemeTokens } from "@sektor/core";
 import { Monitor, RotateCw, Smartphone, Tablet } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { pageUrl } from "../../lib/format";
@@ -7,15 +7,27 @@ import { cx, IconButton, Segmented } from "../../ui/kit";
 export type Viewport = "desktop" | "tablet" | "mobile";
 const WIDTHS: Record<Viewport, number> = { desktop: 1280, tablet: 768, mobile: 375 };
 
-const isFromPreview = (data: unknown): data is Exclude<PreviewMessage, PreviewUpdateMessage> =>
-  typeof data === "object" && data !== null && "type" in data && (data.type === "SEKTOR_PREVIEW_READY" || data.type === "SEKTOR_SECTION_SELECT");
+const FROM_PREVIEW = new Set(["SEKTOR_PREVIEW_READY", "SEKTOR_SECTION_SELECT", "SEKTOR_TARGET_PICKED", "SEKTOR_INSPECT_RESULT"]);
+const isFromPreview = (data: unknown): data is Extract<PreviewMessage, { type: "SEKTOR_PREVIEW_READY" | "SEKTOR_SECTION_SELECT" | "SEKTOR_TARGET_PICKED" | "SEKTOR_INSPECT_RESULT" }> =>
+  typeof data === "object" && data !== null && "type" in data && FROM_PREVIEW.has(String(data.type));
+
+/** One-shot commands for the iframe. A new `nonce` re-sends the same command. */
+export type PreviewCommand = { kind: "scroll"; sectionId: string; nonce: number } | { kind: "inspect"; requestId: string; nonce: number };
 
 interface Props {
   slug: string; sections: SectionInstance[]; facts: Record<string, FactValue>; theme: ThemeTokens | null; selectedId: string | null;
   onSelect: (id: string) => void; status: ReactNode;
+  /** Click-to-target crosshair. */
+  targeting?: boolean;
+  onTargetPicked?: (picked: TargetPickedMessage) => void;
+  onInspectResult?: (result: InspectResultMessage) => void;
+  command?: PreviewCommand | null;
+  testId?: string;
+  /** Leaves room for the split-pane controls overlaid at the top left. */
+  leftInset?: boolean;
 }
 /** The real Astro page in an iframe. Its src never changes while typing; edits travel by postMessage. */
-export function PreviewPane({ slug, sections, facts, theme, selectedId, onSelect, status }: Props) {
+export function PreviewPane({ slug, sections, facts, theme, selectedId, onSelect, status, targeting = false, onTargetPicked, onInspectResult, command, testId, leftInset = false }: Props) {
   const frame = useRef<HTMLIFrameElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const [viewport, setViewport] = useState<Viewport>("desktop");
@@ -27,12 +39,24 @@ export function PreviewPane({ slug, sections, facts, theme, selectedId, onSelect
   const send = useCallback(() => frame.current?.contentWindow?.postMessage(latest.current, location.origin), []);
   useEffect(() => {
     const onMessage = (event: MessageEvent<unknown>) => {
-      if (event.origin !== location.origin || event.source !== frame.current?.contentWindow || !isFromPreview(event.data) || event.data.slug !== slug) return;
-      if (event.data.type === "SEKTOR_PREVIEW_READY") { setReady(true); send(); } else onSelect(event.data.sectionId);
+      if (event.origin !== location.origin || event.source !== frame.current?.contentWindow || !isFromPreview(event.data)) return;
+      const data = event.data;
+      if (data.type === "SEKTOR_PREVIEW_READY" && data.slug === slug) { setReady(true); send(); }
+      else if (data.type === "SEKTOR_SECTION_SELECT" && data.slug === slug) onSelect(data.sectionId);
+      else if (data.type === "SEKTOR_TARGET_PICKED") onTargetPicked?.(data);
+      else if (data.type === "SEKTOR_INSPECT_RESULT") onInspectResult?.(data);
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
-  }, [slug, onSelect, send]);
+  }, [slug, onSelect, send, onTargetPicked, onInspectResult]);
+  const post = useCallback((message: PreviewMessage) => frame.current?.contentWindow?.postMessage(message, location.origin), []);
+  useEffect(() => { if (ready) post({ type: "SEKTOR_TARGET_MODE", on: targeting }); }, [ready, targeting, post]);
+  useEffect(() => {
+    if (!ready || !command) return;
+    // Give a fresh render a frame to land before scrolling.
+    const id = window.setTimeout(() => post(command.kind === "scroll" ? { type: "SEKTOR_SCROLL_TO_SECTION", sectionId: command.sectionId, highlight: true } : { type: "SEKTOR_INSPECT_REQUEST", requestId: command.requestId }), 120);
+    return () => window.clearTimeout(id);
+  }, [ready, command, post]);
   useEffect(() => {
     if (!ready) return;
     const request = requestAnimationFrame(send);
@@ -50,8 +74,8 @@ export function PreviewPane({ slug, sections, facts, theme, selectedId, onSelect
   const scale = size.width > 0 ? Math.min(1, size.width / width) : 1;
 
   return (
-    <section aria-label="Live preview" className="flex min-h-0 min-w-0 flex-1 flex-col bg-canvas">
-      <div className="flex min-h-12 flex-wrap items-center gap-x-3 gap-y-2 border-b border-line px-3 py-1.5">
+    <section aria-label="Live preview" data-testid={testId} className={cx("flex min-h-0 min-w-0 flex-1 flex-col bg-canvas", targeting && "ring-2 ring-accent ring-inset")}>
+      <div className={cx("flex min-h-12 flex-wrap items-center gap-x-3 gap-y-2 border-b border-line px-3 py-1.5", leftInset && "lg:pl-24")}>
         <Segmented label="Preview width" value={viewport} onChange={setViewport} options={[
           { value: "desktop", label: "Desktop, 1280 pixels", icon: Monitor, testId: "viewport-desktop", iconOnly: true },
           { value: "tablet", label: "Tablet, 768 pixels", icon: Tablet, testId: "viewport-tablet", iconOnly: true },

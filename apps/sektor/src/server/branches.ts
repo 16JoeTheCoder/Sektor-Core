@@ -102,6 +102,20 @@ export async function openEntry(env: Env, branch: string, page: string): Promise
   return row;
 }
 
+/** Opens the page's entry on an open branch, adding it from the current draft the first time a branch touches it. */
+export async function ensureEntry(env: Env, branch: string, page: string): Promise<EntryRow> {
+  const existing = await env.DB.prepare(`SELECT e.* FROM sektor_branch_entries e JOIN sektor_branches b ON b.slug = e.branch_slug
+    WHERE e.branch_slug = ?1 AND e.page_slug = ?2 AND b.status = 'open'`).bind(branch, page).first<EntryRow>();
+  if (existing) return existing;
+  const row = await env.DB.prepare("SELECT * FROM sektor_pages WHERE slug = ?1").bind(page).first<PageRow>();
+  if (!row) throw notFound(`The page "${page}"`);
+  const doc = JSON.stringify(draftOf(row));
+  await env.DB.prepare(`INSERT INTO sektor_branch_entries (branch_slug, page_slug, base_rev, base_doc, doc, updated_at)
+    SELECT ?1, ?2, ?3, ?4, ?4, ?5 WHERE EXISTS (SELECT 1 FROM sektor_branches WHERE slug = ?1 AND status = 'open') ON CONFLICT DO NOTHING`)
+    .bind(branch, page, row.rev, doc, now()).run();
+  return openEntry(env, branch, page);
+}
+
 export async function writeEntry(env: Env, entry: EntryRow, content: PageContent): Promise<void> {
   const at = now();
   const result = await env.DB.prepare("UPDATE sektor_branch_entries SET doc = ?1, updated_at = ?2 WHERE branch_slug = ?3 AND page_slug = ?4 AND doc = ?5")

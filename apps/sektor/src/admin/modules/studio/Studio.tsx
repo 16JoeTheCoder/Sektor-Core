@@ -1,4 +1,4 @@
-import { evaluatePage, hydrateDefaults, sectionInstanceSchema, type FactValue, type PageDetail, type PageRevision, type PolicyCheck, type PolicyReport, type SectionInstance, type SectionSchema, type Seo } from "@sektor/core";
+import { evaluatePage, hydrateDefaults, missingTranslations, resolveLocalizedProps, sectionInstanceSchema, type FactValue, type PageDetail, type PageRevision, type PolicyCheck, type PolicyReport, type SectionInstance, type SectionSchema, type Seo } from "@sektor/core";
 import { ArrowLeft, Braces, ChevronRight, Copy, History, Plus, Rocket, Save, Trash2 } from "lucide-react";
 import { useCallback, useDeferredValue, useEffect, useId, useMemo, useRef, useState } from "react";
 import { z } from "zod";
@@ -13,6 +13,8 @@ import { Link, useUnsavedGuard } from "../../lib/router";
 import { useApi } from "../../lib/use-api";
 import { NamedIcon } from "../../ui/icons";
 import { Badge, Button, CharBar, CheckList, cx, Empty, ErrorState, Field, IconButton, JsonEditor, Modal, Ring, Segmented, Skeleton, StatusBadge } from "../../ui/kit";
+import { AgentButton } from "../../ui/AgentButton";
+import { SplitPane } from "../../ui/SplitPane";
 import { PreviewPane } from "./PreviewPane";
 import { Revisions } from "./Revisions";
 
@@ -57,7 +59,10 @@ function SeoForm({ draft, url, disabled, onChange }: { draft: Draft; url: string
 }
 
 export default function Studio({ slug }: { slug: string }) {
-  const { canEdit, setFocusMode, reloadStatus } = useAdmin();
+  const { canEdit, setFocusMode, reloadStatus, i18n } = useAdmin();
+  const multi = i18n.enabled && i18n.locales.length > 1;
+  const [locale, setLocale] = useState(i18n.defaultLocale);
+  useEffect(() => { if (!i18n.locales.some((item) => item.code === locale)) setLocale(i18n.defaultLocale); }, [i18n, locale]);
   const page = useApi("GET /api/pages/:slug", { params: { slug } });
   const manifest = useApi("GET /api/schemas");
   const factList = useApi("GET /api/settings/facts");
@@ -98,6 +103,14 @@ export default function Studio({ slug }: { slug: string }) {
     if (!settled || !tokens || schemas.length === 0 || !pages.data || !factList.data) return base?.report ?? null;
     return evaluatePage({ title: settled.title, seo: settled.seo, sections: settled.sections, schemas, facts, theme: tokens, knownPaths });
   }, [settled, tokens, schemas, facts, knownPaths, pages.data, factList.data, base]);
+
+  const missing = useMemo(() => {
+    const counts: Record<string, number> = {};
+    if (!multi || !draft) return counts;
+    for (const section of draft.sections) for (const gap of missingTranslations(section.props, i18n)) for (const code of gap.locales) counts[code] = (counts[code] ?? 0) + 1;
+    return counts;
+  }, [multi, draft, i18n]);
+  const formLocale = useMemo(() => (multi ? { code: locale, defaultCode: i18n.defaultLocale, multi: true } : null), [multi, locale, i18n.defaultLocale]);
 
   const change = useCallback((patch: Partial<Draft>) => setDraft((current) => (current ? { ...current, ...patch } : current)), []);
   const setSections = useCallback((next: (sections: SectionInstance[]) => SectionInstance[]) => setDraft((current) => (current ? { ...current, sections: next(current.sections) } : current)), []);
@@ -186,6 +199,8 @@ export default function Studio({ slug }: { slug: string }) {
   if (page.error && !base) return <div className="p-6"><ErrorState message={page.error.message} onRetry={() => void page.reload()} /></div>;
   if (!draft || !base || !manifest.data) return <div role="status" className="grid h-[calc(100dvh-3.5rem)] gap-4 p-4 lg:grid-cols-[26rem_1fr]"><span className="sr-only">Loading the studio</span><Skeleton className="h-full" /><Skeleton className="hidden h-full lg:block" /></div>;
 
+  const visibleSections = shown?.sections ?? draft.sections;
+  const previewSections = multi ? resolveLocalizedProps(visibleSections, locale, i18n.defaultLocale) : visibleSections;
   const allowed = manifest.data.pages.find((item) => item.slug === slug)?.allowedSections;
   const addable = allowed ? schemas.filter((schema) => allowed.includes(schema.type)) : schemas;
   const contrast = report?.checks.find((check) => check.id === "contrast");
@@ -197,6 +212,23 @@ export default function Studio({ slug }: { slug: string }) {
         <Link href="/admin/pages" className="icon-btn" aria-label="Back to pages" title="Back to pages"><ArrowLeft size={18} aria-hidden /></Link>
         <div className="min-w-0 flex-1 max-sm:basis-[calc(100%-4rem)]"><h1 className="truncate font-display text-base leading-5 font-semibold tracking-tight">{draft.title || "Untitled"}</h1><p className="num truncate text-xs text-dim">{pageUrl(slug)}</p></div>
         <span className="hidden sm:block">{dirty ? <Badge tone="warn">Unsaved</Badge> : <StatusBadge status={base.status} pending={base.hasUnpublishedChanges} />}</span>
+        {multi && (
+          <div role="radiogroup" aria-label="Editing language" data-testid="locale-pill" className="inline-flex rounded-full border border-line bg-well p-0.5">
+            {i18n.locales.map((item) => (
+              <button key={item.code} type="button" role="radio" aria-checked={locale === item.code} data-locale={item.code} onClick={() => setLocale(item.code)}
+                className={cx("relative inline-flex min-h-8 items-center gap-1 rounded-full px-3 text-xs font-semibold uppercase transition-colors", locale === item.code ? "bg-accent text-accent-ink" : "text-soft hover:text-ink")}
+                title={missing[item.code] ? `${item.nativeLabel}: ${missing[item.code]} missing` : item.nativeLabel}>
+                {item.code}
+                {(missing[item.code] ?? 0) > 0 && <span data-testid={`locale-missing-${item.code}`} className="size-1.5 rounded-full bg-warn" aria-label={`${missing[item.code]} missing`} />}
+              </button>
+            ))}
+          </div>
+        )}
+        {multi && (missing[locale] ?? 0) > 0 && (
+          <AgentButton source="pages" label={`Translate ${draft.title} to ${locale.toUpperCase()}`} targetRef={`@page:${slug}`} focus={{ kind: "page", slug }}
+            prompt={locale === "id" ? "/translate-id" : `Fill the ${missing[locale]} missing ${locale.toUpperCase()} texts on this page.`} testId="translate-with-agent">Translate with Agent</AgentButton>
+        )}
+        <AgentButton source="pages" label={`${draft.title || slug} page`} targetRef={selected ? `@page:${slug}#${selected}` : `@page:${slug}`} focus={{ kind: "page", slug, ...(selected ? { sectionId: selected } : {}) }} className="max-sm:hidden" />
         <div className="max-sm:mr-auto lg:hidden"><Segmented label="Studio view" value={pane} onChange={setPane} options={[{ value: "fields", label: "Fields" }, { value: "preview", label: "Preview" }]} /></div>
         <div className="flex gap-1.5 max-sm:[&_.btn_svg:not(.animate-spin)]:hidden">
           <IconButton label="Revisions" icon={History} testId="open-revisions" aria-expanded={history} onClick={() => { setHistory(!history); setPane("preview"); }} className="size-9!" />
@@ -204,8 +236,8 @@ export default function Studio({ slug }: { slug: string }) {
           <Button testId="publish" variant="primary" icon={Rocket} busy={busy === "publish"} disabled={!canEdit || busy !== null || jsonError !== null || (!dirty && !base.hasUnpublishedChanges && base.status === "published")} onClick={() => void publish()}>Publish<span className="hidden sm:inline -ml-1"> page</span></Button>
         </div>
       </header>
-      <div className="flex min-h-0 flex-1">
-        <div className={cx("w-full min-w-0 flex-col border-line bg-card lg:flex lg:w-[26rem] lg:shrink-0 lg:border-r", pane === "fields" ? "flex" : "hidden")}>
+      <SplitPane storageKey="sektor.split.studio" testId="studio-split" mobilePane={pane === "fields" ? "left" : "right"} leftLabel="Fields" rightLabel="Preview"
+        left={<>
           <div className="flex items-center gap-2 border-b border-line px-3 py-2"><Segmented label="What to edit" value={tab} onChange={setTab} options={[{ value: "sections", label: "Sections" }, { value: "page", label: "Page and search" }, { value: "json", label: "JSON" }]} /><span className="num ml-auto text-xs text-dim">{draft.sections.length}</span></div>
           <div ref={fields} data-testid="studio-fields" className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3">
             {tab === "page" && <div className="p-1"><SeoForm draft={draft} url={`${location.host}${pageUrl(slug)}`} disabled={!canEdit} onChange={change} /></div>}
@@ -245,10 +277,11 @@ export default function Studio({ slug }: { slug: string }) {
                               {handle.buttons}
                               <IconButton label={`Duplicate ${label}`} icon={Copy} disabled={!canEdit} onClick={() => { const copy = { ...structuredClone(section), id: freshId(section.type, draft.sections) }; setSections((sections) => sections.toSpliced(index + 1, 0, copy)); select(copy.id); }} />
                               <IconButton label={`${raw === section.id ? "Hide" : "Show"} JSON`} icon={Braces} aria-pressed={raw === section.id} onClick={() => setRaw(raw === section.id ? null : section.id)} />
-                              <IconButton label={`Delete ${label}`} icon={Trash2} className="ml-auto" disabled={!canEdit} onClick={() => { setSections((sections) => sections.filter((item) => item.id !== section.id)); setSelected(draft.sections[index + 1]?.id ?? draft.sections[index - 1]?.id ?? null); }} />
+                              <AgentButton source="pages" label={`${label} on ${draft.title || slug}`} targetRef={`@page:${slug}#${section.id}`} focus={{ kind: "page", slug, sectionId: section.id }} className="ml-auto" testId={`agent-section-${section.id}`}>Agent</AgentButton>
+                              <IconButton label={`Delete ${label}`} icon={Trash2} disabled={!canEdit} onClick={() => { setSections((sections) => sections.filter((item) => item.id !== section.id)); setSelected(draft.sections[index + 1]?.id ?? draft.sections[index - 1]?.id ?? null); }} />
                             </div>
                             {raw === section.id && <div className="mb-5"><JsonEditor label={`${label} properties as JSON`} value={section.props} onChange={(value) => { if (typeof value === "object" && value !== null && !Array.isArray(value)) updateSection(section.id, (state) => ({ ...state, props: value as Record<string, unknown> })); }} /></div>}
-                            {schema ? <FieldForm fields={schema.fields} props={section.props} bindings={section.bindings} onChange={(apply) => updateSection(section.id, apply)} facts={factList.data ?? []} theme={tokens} bindable errors={errors} disabled={!canEdit} /> : <p className="text-[0.8125rem] text-soft">The type "{section.type}" is not in the schema. Edit it as JSON or delete it.</p>}
+                            {schema ? <FieldForm fields={schema.fields} props={section.props} bindings={section.bindings} onChange={(apply) => updateSection(section.id, apply)} facts={factList.data ?? []} theme={tokens} bindable errors={errors} disabled={!canEdit} locale={formLocale} /> : <p className="text-[0.8125rem] text-soft">The type "{section.type}" is not in the schema. Edit it as JSON or delete it.</p>}
                           </div>
                         )}
                       </article>
@@ -259,17 +292,17 @@ export default function Studio({ slug }: { slug: string }) {
               </>
             )}
           </div>
-        </div>
-        <div className={cx("min-h-0 min-w-0 flex-1 flex-col lg:flex", pane === "preview" ? "flex" : "hidden")}>
-          <PreviewPane slug={slug} sections={shown?.sections ?? draft.sections} facts={facts} theme={tokens} selectedId={shown ? null : selected} onSelect={select} status={
+        </>}
+        right={<>
+          <PreviewPane leftInset slug={slug} sections={previewSections} facts={facts} theme={tokens} selectedId={shown ? null : selected} onSelect={select} status={
             <>
               {contrast && <Badge tone={contrast.status === "pass" ? "ok" : contrast.status === "warn" ? "warn" : "bad"}>APCA {contrast.status === "pass" ? "passes" : "needs work"}</Badge>}
               {report && <button type="button" onClick={() => setChecksOpen(true)} className="chip h-9 pl-1!" aria-label={`Policy score ${report.score} of 100. Show checks.`}><Ring value={report.score} size={28} stroke={3} label=""><span className="text-2xs">{report.score}</span></Ring>{failing === 0 ? "All checks pass" : plural(failing, "issue")}</button>}
             </>
           } />
           {history && <Revisions slug={slug} version={base._rev} draft={draft.sections} schemas={schemas} busy={busy === "restore"} canEdit={canEdit} onShow={showRevision} onRestore={(revision, live) => void restore(revision, live)} onClose={() => setHistory(false)} />}
-        </div>
-      </div>
+        </>}
+      />
       {adding && <AddSection schemas={addable} onClose={() => setAdding(false)} onAdd={(schema) => { const section: SectionInstance = { id: freshId(schema.type, draft.sections), type: schema.type, props: hydrateDefaults(schema.fields) }; setSections((sections) => [...sections, section]); setAdding(false); select(section.id); }} />}
       {checksOpen && report && <Modal title={`Policy score ${report.score}`} description={report.passed ? "This page can be published." : "Fix the failed checks before publishing."} onClose={() => setChecksOpen(false)}><CheckList checks={report.checks} onOpen={openCheck} /></Modal>}
       {blocked && <Modal title="This page can't be published yet" description="Your draft is saved. Fix these checks, then publish again." onClose={() => setBlocked(null)}><CheckList checks={blocked.checks.filter((check) => check.status === "fail")} onOpen={openCheck} /></Modal>}

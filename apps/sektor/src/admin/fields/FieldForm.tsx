@@ -1,12 +1,15 @@
-import { apcaContrast, hydrateDefaults, type FactRecord, type FieldDef, type Props, type ThemeTokens } from "@sektor/core";
-import { ChevronRight, ImagePlus, Link2Off, Plus, Trash2, Variable } from "lucide-react";
+import { apcaContrast, hydrateDefaults, localizedText, setLocalizedText, type FactRecord, type FieldDef, type Props, type ThemeTokens } from "@sektor/core";
+import { ChevronRight, ImagePlus, Link2Off, Maximize2, Plus, Trash2, Upload, Variable } from "lucide-react";
 import { useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { isRecord, media as readMedia } from "../../components/props";
 import { encode, getAt, remapBindings, setAt } from "../lib/pointer";
+import { errorMessage, uploadMedia } from "../lib/api";
+import { toast } from "../lib/dialog";
 import { plural, preview } from "../lib/format";
+import { MediaLightbox } from "../ui/MediaLightbox";
 import { Badge, Button, cx, Field, IconButton } from "../ui/kit";
 import { FormContext, useForm, type FormContextValue, type FormState } from "./context";
-import { MediaPicker } from "./MediaPicker";
+import { ACCEPT, MediaPicker, toRef } from "./MediaPicker";
 import { SortableList } from "./SortableList";
 
 interface ControlProps { def: FieldDef; pointer: string }
@@ -78,8 +81,13 @@ function useValue(pointer: string): [unknown, (value: unknown) => void] {
 function TextControl({ def, pointer }: ControlProps) {
   const form = useForm();
   const id = useId();
-  const [value, set] = useValue(pointer);
-  const current = text(value);
+  const [raw, setRaw] = useValue(pointer);
+  // With several locales, plain text fields edit one language of a `$i18n` map; urls stay shared.
+  const loc = form.locale && form.locale.multi && def.type !== "url" ? form.locale : null;
+  const current = loc ? localizedText(raw, loc.code, loc.defaultCode) : text(raw);
+  const set = (next: unknown) => setRaw(loc ? setLocalizedText(raw, loc.code, loc.defaultCode, String(next ?? ""), true) : next);
+  const fallback = loc && loc.code !== loc.defaultCode ? localizedText(raw, loc.defaultCode, loc.defaultCode) : "";
+  const missing = Boolean(fallback) && !current;
   const input = useRef<HTMLInputElement & HTMLTextAreaElement>(null);
   const insert = (token: string) => {
     const node = input.current;
@@ -91,11 +99,14 @@ function TextControl({ def, pointer }: ControlProps) {
   const long = def.type === "textarea" || def.type === "markdown";
   const near = def.max !== undefined && current.length > def.max * 0.8;
   const shared = {
-    id, ref: input, value: current, disabled: form.disabled, placeholder: def.placeholder, className: cx("input", def.type === "markdown" && "font-mono !text-[0.8125rem] !leading-6"), "data-testid": `field-${pointer}`,
+    id, ref: input, value: current, disabled: form.disabled, placeholder: missing ? fallback : def.placeholder, className: cx("input", def.type === "markdown" && "font-mono !text-[0.8125rem] !leading-6"), "data-testid": `field-${pointer}`,
     "aria-invalid": form.errors[pointer] !== undefined, "aria-required": def.required, onChange: (event: { target: { value: string } }) => set(event.target.value),
   };
   return (
-    <Frame def={def} pointer={pointer} id={id} onInsert={insert} counter={near && <span className={cx("num text-2xs", current.length > (def.max ?? 0) ? "text-warn" : "text-dim")}>{current.length}/{def.max}</span>}>
+    <Frame def={def} pointer={pointer} id={id} onInsert={insert} counter={<>
+      {missing && <span className="inline-flex items-center gap-1 text-2xs text-warn" data-testid={`missing-${pointer}`}><span className="size-1.5 rounded-full bg-warn" aria-hidden />No {loc?.code.toUpperCase()} yet</span>}
+      {near && <span className={cx("num text-2xs", current.length > (def.max ?? 0) ? "text-warn" : "text-dim")}>{current.length}/{def.max}</span>}
+    </>}>
       {long ? <textarea {...shared} rows={def.type === "markdown" ? 14 : Math.min(8, Math.max(3, Math.ceil(current.length / 46)))} /> : <input {...shared} type="text" inputMode={def.type === "url" ? "url" : undefined} spellCheck={def.type !== "url"} />}
     </Frame>
   );
@@ -193,27 +204,53 @@ function MediaControl({ def, pointer }: ControlProps) {
   const altId = useId();
   const [value, set] = useValue(pointer);
   const [picking, setPicking] = useState(false);
+  const [zoom, setZoom] = useState(false);
+  const [drop, setDrop] = useState(false);
+  const [progress, setProgress] = useState<number | null>(null);
   const current = isRecord(value) ? value : {};
   const image = readMedia(value);
+  const upload = async (file: File) => {
+    if (!ACCEPT.split(",").includes(file.type)) { toast("That file is not an image Sektor can serve.", "warn"); return; }
+    setProgress(0);
+    try {
+      const ref = toRef((await uploadMedia(file, setProgress)).asset);
+      set({ ...ref, alt: ref.alt || text(current.alt) });
+    } catch (error) { toast(errorMessage(error), "warn"); } finally { setProgress(null); }
+  };
+  const dropProps = form.disabled ? {} : {
+    onDragOver: (event: React.DragEvent) => { if (event.dataTransfer.types.includes("Files")) { event.preventDefault(); setDrop(true); } },
+    onDragLeave: () => setDrop(false),
+    onDrop: (event: React.DragEvent) => { event.preventDefault(); setDrop(false); const file = event.dataTransfer.files[0]; if (file) void upload(file); },
+  };
   return (
-    <div className="grid gap-1.5" role="group" aria-label={def.label} data-testid={`field-${pointer}`}>
+    <div className="grid gap-1.5" role="group" aria-label={def.label} data-testid={`field-${pointer}`} {...dropProps}>
       <p className="label">{def.label}</p>
       {image ? (
-        <div className="well overflow-hidden">
-          <button type="button" disabled={form.disabled} onClick={() => setPicking(true)} aria-label={`Replace ${def.label}`} className="checker block w-full"><img src={image.url} alt="" className="h-36 w-full object-cover" style={{ objectPosition: `${(image.focalX ?? 0.5) * 100}% ${(image.focalY ?? 0.5) * 100}%` }} /></button>
+        <div className={cx("well overflow-hidden", drop && "outline-2 outline-accent")}>
+          {/* Full fit: the whole image is visible, letterboxed on the checkerboard, never cropped. */}
+          <div className="checker group relative grid max-h-72 min-h-28 place-items-center">
+            <img src={image.url} alt="" data-testid="image-field-preview" className="max-h-72 w-full object-contain" />
+            <button type="button" onClick={() => setZoom(true)} aria-label={`View ${def.label} full size`} data-testid="open-lightbox"
+              className="absolute top-2 right-2 grid size-8 place-items-center rounded-md bg-card/90 text-ink shadow-sm opacity-90 group-hover:opacity-100"><Maximize2 size={15} aria-hidden /></button>
+            {progress !== null && <span className="num absolute inset-x-0 bottom-0 bg-card/90 py-1 text-center text-xs">Uploading {Math.round(progress * 100)}%</span>}
+          </div>
           <div className="grid gap-3 p-3">
-            <p className="num truncate text-xs text-dim">{image.url}</p>
+            <p className="num truncate text-xs text-dim">{image.url}{image.width ? ` · ${image.width}×${image.height}` : ""}</p>
             <Field label="Alt text" id={altId} error={form.errors[`${pointer}/alt`] ?? (image.alt.trim() ? null : "Describe the image for people who can't see it.")}>
               <input id={altId} className="input" maxLength={300} disabled={form.disabled} data-testid={`field-${pointer}/alt`} value={image.alt} onChange={(event) => set({ ...current, alt: event.target.value })} />
             </Field>
-            <div className="flex gap-2"><Button size="sm" disabled={form.disabled} onClick={() => setPicking(true)}>Replace image</Button><Button size="sm" variant="ghost" disabled={form.disabled} onClick={() => set({ url: "", alt: "" })}>Remove</Button></div>
+            <div className="flex flex-wrap gap-2"><Button size="sm" disabled={form.disabled} onClick={() => setPicking(true)}>Replace image</Button><Button size="sm" variant="ghost" disabled={form.disabled} onClick={() => set({ url: "", alt: "" })}>Remove</Button><span className="ml-auto self-center text-2xs text-dim">or drop a file here</span></div>
           </div>
         </div>
       ) : (
-        <button type="button" disabled={form.disabled} onClick={() => setPicking(true)} className="flex min-h-20 items-center justify-center gap-2.5 rounded-lg border border-dashed border-edge text-[0.8125rem] font-medium text-soft transition-colors hover:border-blue hover:text-ink disabled:opacity-50"><ImagePlus size={18} aria-hidden />Choose an image</button>
+        <button type="button" disabled={form.disabled} onClick={() => setPicking(true)} className={cx("flex min-h-24 flex-col items-center justify-center gap-1.5 rounded-lg border border-dashed text-[0.8125rem] font-medium text-soft transition-colors hover:border-accent hover:text-ink disabled:opacity-50", drop ? "border-accent bg-raised" : "border-edge")}>
+          <span className="inline-flex items-center gap-2">{progress === null ? <ImagePlus size={18} aria-hidden /> : <Upload size={18} aria-hidden />}{progress === null ? "Choose an image" : `Uploading ${Math.round(progress * 100)}%`}</span>
+          <span className="text-2xs font-normal text-dim">or drag one in</span>
+        </button>
       )}
       {form.errors[pointer] && <p role="alert" className="text-xs text-warn">{form.errors[pointer]}</p>}
       {picking && <MediaPicker onClose={() => setPicking(false)} onPick={(next) => { set({ ...next, alt: next.alt || text(current.alt) }); setPicking(false); }} />}
+      {zoom && image && <MediaLightbox src={image.url} alt={image.alt} caption={image.alt || def.label} onClose={() => setZoom(false)} />}
     </div>
   );
 }
@@ -308,9 +345,10 @@ export function FieldControl({ def, pointer }: ControlProps) {
 interface FieldFormProps {
   fields: FieldDef[]; props: Props; bindings?: Record<string, string>; onChange: FormContextValue["update"];
   facts: FactRecord[]; theme: ThemeTokens | null; bindable?: boolean; errors?: Record<string, string>; disabled?: boolean;
+  locale?: FormContextValue["locale"];
 }
 /** Builds the whole form from a FieldDef list. Nothing about a section or module is hard-coded. */
-export function FieldForm({ fields, props, bindings, onChange, facts, theme, bindable = false, errors, disabled = false }: FieldFormProps) {
-  const value = useMemo<FormContextValue>(() => ({ props, bindings: bindings ?? {}, update: onChange, facts, theme, bindable, errors: errors ?? {}, disabled }), [props, bindings, onChange, facts, theme, bindable, errors, disabled]);
+export function FieldForm({ fields, props, bindings, onChange, facts, theme, bindable = false, errors, disabled = false, locale = null }: FieldFormProps) {
+  const value = useMemo<FormContextValue>(() => ({ props, bindings: bindings ?? {}, update: onChange, facts, theme, bindable, errors: errors ?? {}, disabled, locale }), [props, bindings, onChange, facts, theme, bindable, errors, disabled, locale]);
   return <FormContext.Provider value={value}><div className="grid min-w-0 gap-5">{fields.map((field) => <FieldControl key={field.key} def={field} pointer={`/${encode(field.key)}`} />)}</div></FormContext.Provider>;
 }

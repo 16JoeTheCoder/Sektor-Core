@@ -2,10 +2,10 @@
 import type { D1PreparedStatement } from "@cloudflare/workers-types";
 import type { Hono } from "hono";
 import {
-  ADMIN_THEMES, adminThemeIdSchema, adminThemeUpdateSchema, applyPatch, checkFact, checkTheme, DEFAULT_ADMIN_THEME, deepEqual, diffJson, diffTheme, factsUpdateSchema, themeUpdateSchema,
-  type AdminThemeId, type FactRecord, type FactSeed, type FactValue, type FieldChange, type JsonPatchOp, type ThemeState, type ThemeTokens,
+  ADMIN_THEMES, adminThemeUpdateSchema, CUSTOM_THEME_PREFIX, resolveAdminThemeSelection, applyPatch, checkFact, checkTheme, DEFAULT_ADMIN_THEME, deepEqual, diffJson, diffTheme, factsUpdateSchema, themeUpdateSchema,
+  type AdminThemeSelection, type CustomAdminTheme, type FactRecord, type FactSeed, type FactValue, type FieldChange, type JsonPatchOp, type ThemeState, type ThemeTokens,
 } from "@sektor/core";
-import { bumpVersion, guard, loadContext, now, rows, type SiteContext } from "./db";
+import { bumpVersion, guard, loadContext, now, parse, rows, type SiteContext } from "./db";
 import { ApiException, defer, readBody, readJson, reply, type AppEnv } from "./http";
 import { assertRev, rescorePages } from "./pages";
 import { snapshotStatement } from "./snapshots";
@@ -143,23 +143,34 @@ export function registerSettings(app: Hono<AppEnv>): void {
   app.get("/api/settings/admin-theme", async (c) => {
     const row = await c.env.DB.prepare("SELECT theme_id, updated_at FROM sektor_admin_prefs WHERE id = 'default'")
       .first<{ theme_id: string; updated_at: string }>();
-    const parsed = row ? adminThemeIdSchema.safeParse(row.theme_id) : null;
-    const themeId: AdminThemeId = parsed?.success ? parsed.data : DEFAULT_ADMIN_THEME;
-    return reply(c, "GET /api/settings/admin-theme", { themeId, updatedAt: row?.updated_at ?? null });
+    let themeId: AdminThemeSelection = resolveAdminThemeSelection(row?.theme_id) ?? DEFAULT_ADMIN_THEME;
+    const custom = themeId.startsWith(CUSTOM_THEME_PREFIX) ? await getCustomTheme(c.env, themeId.slice(CUSTOM_THEME_PREFIX.length)) : null;
+    if (themeId.startsWith(CUSTOM_THEME_PREFIX) && !custom) themeId = DEFAULT_ADMIN_THEME;
+    return reply(c, "GET /api/settings/admin-theme", { themeId, updatedAt: row?.updated_at ?? null, custom });
   });
 
   app.put("/api/settings/admin-theme", async (c) => {
     const raw = await readJson(c.req.raw, 4096);
     const parsed = adminThemeUpdateSchema.safeParse(raw);
-    if (!parsed.success || !Object.hasOwn(ADMIN_THEMES, parsed.data.themeId)) {
-      throw new ApiException("BAD_REQUEST", "Unknown admin theme.");
-    }
-    const { themeId } = parsed.data;
+    const themeId = parsed.success ? resolveAdminThemeSelection(parsed.data.themeId) : null;
+    if (!themeId) throw new ApiException("BAD_REQUEST", "Unknown admin theme.");
+    const custom = themeId.startsWith(CUSTOM_THEME_PREFIX) ? await getCustomTheme(c.env, themeId.slice(CUSTOM_THEME_PREFIX.length)) : null;
+    if (themeId.startsWith(CUSTOM_THEME_PREFIX) && !custom) throw new ApiException("BAD_REQUEST", "That custom theme does not exist.");
+    if (!themeId.startsWith(CUSTOM_THEME_PREFIX) && !Object.hasOwn(ADMIN_THEMES, themeId)) throw new ApiException("BAD_REQUEST", "Unknown admin theme.");
     const at = now();
     await c.env.DB.prepare(
       "INSERT INTO sektor_admin_prefs (id, theme_id, updated_at) VALUES ('default', ?1, ?2) ON CONFLICT (id) DO UPDATE SET theme_id = excluded.theme_id, updated_at = excluded.updated_at",
     ).bind(themeId, at).run();
     c.set("audit", { action: "admin_theme.update", target: "admin_theme", keys: { themeId } });
-    return reply(c, "PUT /api/settings/admin-theme", { themeId, updatedAt: at });
+    return reply(c, "PUT /api/settings/admin-theme", { themeId, updatedAt: at, custom });
   });
+}
+
+interface CustomThemeRow { id: string; name: string; mode: "dark" | "light"; tokens: string; created_at: string; updated_at: string }
+export const toCustomTheme = (row: CustomThemeRow): CustomAdminTheme => ({
+  id: row.id, name: row.name, mode: row.mode, tokens: parse(row.tokens), createdAt: row.created_at, updatedAt: row.updated_at,
+});
+export async function getCustomTheme(env: Env, id: string): Promise<CustomAdminTheme | null> {
+  const row = await env.DB.prepare("SELECT * FROM sektor_custom_themes WHERE id = ?1").bind(id).first<CustomThemeRow>();
+  return row ? toCustomTheme(row) : null;
 }

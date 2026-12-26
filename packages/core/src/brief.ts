@@ -30,6 +30,8 @@ export interface BriefInput {
   media: number;
   themeRev: number;
   openBranches: string[];
+  /** Tokens to leave free for lines the server appends (stock, locales, Sectors). */
+  reserve?: number;
 }
 
 const clip = (text: string, max: number) => (text.length > max ? `${text.slice(0, max - 3)}...` : text);
@@ -59,7 +61,7 @@ export function compileBrief(input: BriefInput): string {
   ].filter(Boolean).join("\n");
   for (let keep = 24; keep > 0; keep--) {
     const text = build(keep);
-    if (estimateTokens(text) <= BRIEF_TOKEN_BUDGET) return text;
+    if (estimateTokens(text) <= BRIEF_TOKEN_BUDGET - (input.reserve ?? 0)) return text;
   }
   return build(0);
 }
